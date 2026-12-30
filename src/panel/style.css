@@ -21,6 +21,7 @@
   --bad: #b3321d;
   --blue: #1b64be;
   --orange: #b4500f;
+  --contested: #8f1f8f;
   --title: "Barlow Condensed", "Arial Narrow", sans-serif;
 }
 
@@ -38,6 +39,7 @@
     --bad: #ff8f7d;
     --blue: #6aabf1;
     --orange: #f2935a;
+    --contested: #9444bd;
   }
 }
 
@@ -315,22 +317,48 @@ header {
 #marks {
   position: absolute;
   inset: 0;
+  pointer-events: none;
 }
 
-#track {
+#marks .mark {
+  pointer-events: auto;
+}
+
+/* The middle of its thumb goes from one end to the other, as the marks do. */
+#cursor {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  overflow: hidden;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--raised);
+  bottom: -4px;
+  left: -8px;
+  width: calc(100% + 16px);
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: linear-gradient(
+      to right,
+      var(--accent) calc(8px + (100% - 16px) * var(--done, 0)),
+      var(--raised) 0
+    )
+    center / calc(100% - 8px) 8px no-repeat;
+  cursor: pointer;
 }
 
-#done {
-  height: 100%;
+#cursor::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  appearance: none;
   background: var(--accent);
+}
+
+#cursor:disabled {
+  cursor: default;
+}
+
+#cursor:disabled::-webkit-slider-thumb {
+  visibility: hidden;
 }
 
 /* Map */
@@ -349,8 +377,45 @@ header {
   height: 100%;
 }
 
+/* The walls of the drawing above. */
 #heat {
-  filter: blur(6px);
+  clip-path: polygon(
+    16.9% 0.6%, 83.1% 0.6%, 92.7% 14.6%, 92.7% 39%, 99.6% 39%, 99.6% 61%, 92.7% 61%, 92.7% 85.4%,
+    83.1% 99.4%, 16.9% 99.4%, 7.3% 85.4%, 7.3% 61%, 0.4% 61%, 0.4% 39%, 7.3% 39%, 7.3% 14.6%
+  );
+}
+
+#map-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#map-scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+
+#map-scale > div {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+#map-scale span {
+  margin: 0 6px;
+}
+
+#map-scale span:first-child {
+  margin-left: 0;
+}
+
+#map-scale i {
+  width: 24px;
+  height: 10px;
+  border-radius: 2px;
 }
 
 #field svg {

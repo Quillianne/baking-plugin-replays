@@ -20,7 +20,7 @@ The game only keeps the replays that the player saves.
 
 | | Live | Replay |
 | --- | --- | --- |
-| Map | Where the ball was touched | Where the ball and each player were, all along |
+| Map | Where the ball was touched | Where the ball, each team and each player were, or which team was there more: all along, up to the cursor, or during the last 30 seconds |
 | Saves | Where the ball was touched | Where the ball was going in, worked out from its speed |
 | Boost and speed | Hidden by the game for the other team while you play | Of everyone |
 | Possession | An estimate, from the touches | The last team that touched the ball |

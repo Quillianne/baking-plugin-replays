@@ -635,6 +635,18 @@ label:not(.setting, .row) {
   stroke-width: 0.5;
 }
 
+#field-nets path {
+  stroke: none;
+}
+
+#field-nets .blue {
+  fill: var(--blue);
+}
+
+#field-nets .orange {
+  fill: var(--orange);
+}
+
 #touches circle {
   stroke: none;
 }

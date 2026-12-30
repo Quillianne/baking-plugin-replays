@@ -1,7 +1,7 @@
 {
   "id": "baking.replays",
   "name": "Replays",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "api": 2,
   "description": "Finds the replay of each match, and shows how it was played.",
   "author": "Quillianne",

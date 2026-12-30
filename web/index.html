@@ -107,9 +107,13 @@
               <div class="half">
                 <section class="card" id="player-map">
                   <h2 data-text="whereTheyPlayed"></h2>
+                  <div class="ends small">
+                    <span class="blue" data-text="blueNet"></span>
+                    <span class="orange" data-text="orangeNet"></span>
+                  </div>
                   <div class="field" role="img">
                     <canvas id="player-heat" class="heat" width="960" height="656"></canvas>
-                    <svg viewBox="0 0 120 82" aria-hidden="true"><use href="#lines" /></svg>
+                    <svg viewBox="0 0 120 82" aria-hidden="true"><use href="#field-nets" /><use href="#lines" /></svg>
                   </div>
                 </section>
                 <section class="card">
@@ -140,9 +144,17 @@
                 <select id="map-time"></select>
               </div>
             </div>
+            <div class="ends small">
+              <span class="blue" data-text="blueNet"></span>
+              <span class="orange" data-text="orangeNet"></span>
+            </div>
             <div id="field" class="field" role="img">
               <canvas id="heat" class="heat" width="960" height="656"></canvas>
               <svg viewBox="0 0 120 82" aria-hidden="true">
+                <g id="field-nets">
+                  <path class="blue" d="M.5 32H8.8V50H.5Z" />
+                  <path class="orange" d="M119.5 32H111.2V50H119.5Z" />
+                </g>
                 <g id="touches"></g>
                 <g id="lines">
                   <path

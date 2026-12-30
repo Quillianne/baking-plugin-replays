@@ -410,7 +410,7 @@ function showMap(): void {
 }
 
 mapOf.onchange = showMap;
-find("field").setAttribute("aria-label", text.field);
+for (const field of document.querySelectorAll(".field")) field.setAttribute("aria-label", text.field);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   showMap();
   showPlayers();

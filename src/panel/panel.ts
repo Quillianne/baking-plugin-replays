@@ -8,7 +8,9 @@ import {
   type Inputs,
   type Kind,
   type ReplayInfo,
+  type Settings,
   type Shown,
+  type TeamFigures,
 } from "../contract.ts";
 import { LEAD } from "../lead.ts";
 import { clockText, create, find, option, teamColor } from "./page.ts";
@@ -62,7 +64,13 @@ function length(): number {
 /** The game follows, when it shows this replay. */
 function select(event: Happening): void {
   selected = event.id;
-  if (shown?.inGame) void call("go", { seconds: event.seconds - LEAD });
+  if (shown?.inGame) {
+    void call("go", {
+      seconds: event.seconds - LEAD,
+      player: event.player,
+      team: event.team,
+    });
+  }
   showMoments();
 }
 
@@ -206,6 +214,36 @@ mapOf.onchange = showMap;
 find("field").setAttribute("aria-label", text.field);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showMap);
 
+// The teams
+
+const COMPARED: { name: string; of: keyof TeamFigures; write: (value: number) => string }[] = [
+  { name: text.teamBoost, of: "boost", write: (value) => Math.round(value).toLocaleString(language) },
+  { name: text.teamSpeed, of: "speed", write: (value) => `${Math.round(value)} km/h` },
+  { name: text.possession, of: "possession", write: (value) => `${Math.round(value * 100)} %` },
+  { name: text.territory, of: "territory", write: (value) => `${Math.round(value * 100)} %` },
+];
+
+function showTeams({ teams }: Analysis, isReplay: boolean): void {
+  const rows = COMPARED.flatMap(({ name, of, write }) => {
+    const [blue, orange] = [teams?.[0][of] ?? null, teams?.[1][of] ?? null];
+    if (blue === null || orange === null) return [];
+    const row = create("div");
+    const bar = create("dd", "bar");
+    const part = create("div");
+    part.style.width = `${blue + orange === 0 ? 50 : (blue / (blue + orange)) * 100}%`;
+    bar.append(part);
+    bar.setAttribute("aria-hidden", "true");
+    row.append(create("dt", "", name), create("dd", "blue", write(blue)), bar, create("dd", "orange", write(orange)));
+    return [row];
+  });
+  find("teams-card").hidden = rows.length === 0;
+  find("teams").replaceChildren(...rows);
+  find("teams-note").textContent = [
+    teams?.[0].boost == null || teams[1].boost === null ? text.playingNote : text.boostNote,
+    isReplay ? text.possessionNote : text.estimateNote,
+  ].join(" ");
+}
+
 // The players
 
 function showPlayers({ players }: Analysis): void {
@@ -214,13 +252,16 @@ function showPlayers({ players }: Analysis): void {
     .toSorted((a, b) => (a.team ?? 0) - (b.team ?? 0) || b.score - a.score);
   find("players-card").hidden = sorted.length === 0;
   find("players").replaceChildren(
-    ...sorted.map(({ name, team, bot, score, goals, assists, saves, shots }) => {
+    ...sorted.map(({ name, team, bot, score, goals, assists, saves, shots, boost, speed }) => {
       const row = create("tr");
       const who = create("th", "", bot ? `${name} (${text.bot})` : name);
       who.scope = "row";
       who.style.color = teamColor(team);
-      const numbers = [score, goals, assists, saves, shots];
-      row.append(who, ...numbers.map((value) => create("td", "", String(value))));
+      const numbers = [score, goals, assists, saves, shots, boost, speed];
+      row.append(
+        who,
+        ...numbers.map((value) => create("td", "", value == null ? "–" : String(Math.round(value)))),
+      );
       return row;
     }),
   );
@@ -279,6 +320,7 @@ function show(next: Shown): void {
   find("nets-note").textContent = isReplay ? text.netsReplayNote : text.netsLiveNote;
   find("nets-card").hidden = isReplay && !analysis.complete;
   showMap();
+  showTeams(analysis, isReplay);
   showPlayers(analysis);
   showMoments();
 }
@@ -425,6 +467,21 @@ find("choose").onclick = () => {
   picker.showModal();
   void listReplays();
 };
+
+// The camera
+
+const cameraDialog = find<HTMLDialogElement>("camera");
+const startOnMe = find<HTMLInputElement>("start-on-me");
+const viewOfMoment = find<HTMLInputElement>("view-of-moment");
+find("settings").onclick = () => cameraDialog.showModal();
+find("camera-close").onclick = () => cameraDialog.close();
+startOnMe.onchange = () => void call("configure", { startOnMe: startOnMe.checked });
+viewOfMoment.onchange = () => void call("configure", { viewOfMoment: viewOfMoment.checked });
+baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings) => {
+  startOnMe.checked = settings.startOnMe;
+  viewOfMoment.checked = settings.viewOfMoment;
+  find("start-on-me-note").textContent = settings.knowsMe ? text.startOnMeNote : text.unknownMe;
+});
 
 addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement;

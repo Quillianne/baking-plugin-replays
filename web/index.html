@@ -20,6 +20,7 @@
       <div class="buttons">
         <button id="follow" data-text="follow" hidden></button>
         <button id="choose" data-text="choose"></button>
+        <button id="settings" data-text="settings"></button>
       </div>
     </header>
 
@@ -85,6 +86,12 @@
         </section>
       </div>
 
+      <section class="card" id="teams-card">
+        <h2 data-text="teams"></h2>
+        <dl id="teams"></dl>
+        <p id="teams-note" class="soft small"></p>
+      </section>
+
       <details class="card" id="players-card">
         <summary data-text="statistics"></summary>
         <div class="scroll">
@@ -97,6 +104,8 @@
                 <th scope="col" data-text="assists"></th>
                 <th scope="col" data-text="saves"></th>
                 <th scope="col" data-text="shots"></th>
+                <th scope="col" data-text="boost"></th>
+                <th scope="col" data-text="speed"></th>
               </tr>
             </thead>
             <tbody id="players"></tbody>
@@ -116,6 +125,27 @@
       <input id="search" type="search" />
       <p id="picker-note" class="soft"></p>
       <ul id="replays"></ul>
+    </dialog>
+
+    <dialog id="camera" aria-labelledby="camera-title">
+      <div class="row">
+        <h2 id="camera-title" data-text="camera"></h2>
+        <button id="camera-close" data-text="close"></button>
+      </div>
+      <label class="setting">
+        <input id="start-on-me" type="checkbox" />
+        <span>
+          <span data-text="startOnMe"></span>
+          <span id="start-on-me-note" class="soft small"></span>
+        </span>
+      </label>
+      <label class="setting">
+        <input id="view-of-moment" type="checkbox" />
+        <span>
+          <span data-text="viewOfMoment"></span>
+          <span class="soft small" data-text="viewOfMomentNote"></span>
+        </span>
+      </label>
     </dialog>
 
     <dialog id="confirm" aria-labelledby="confirm-title">

@@ -395,6 +395,53 @@ figcaption {
   translate: -50% 50%;
 }
 
+/* Teams */
+
+#teams {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+#teams > div {
+  display: grid;
+  grid-template-columns: minmax(80px, auto) 1fr minmax(80px, auto);
+  align-items: center;
+  gap: 4px 12px;
+}
+
+#teams dt {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+#teams dd {
+  margin: 0;
+  font: 700 22px/1.1 var(--title);
+}
+
+#teams .orange {
+  text-align: right;
+}
+
+.bar {
+  display: flex;
+  gap: 3px;
+  overflow: hidden;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.bar::after {
+  flex: 1;
+  background: var(--orange);
+  content: "";
+}
+
+.bar div {
+  background: var(--blue);
+}
+
 /* Players */
 
 summary {
@@ -447,6 +494,26 @@ dialog[open] {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-weight: 500;
+}
+
+.setting input {
+  flex: none;
+  width: 20px;
+  min-height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.setting .small {
+  display: block;
+  font-weight: 400;
 }
 
 #replays {

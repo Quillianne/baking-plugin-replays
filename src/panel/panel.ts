@@ -1,0 +1,427 @@
+import { connect, type GameState, type SourceInfo, type Stop } from "@bakingcore/sdk";
+import {
+  CONTRACT,
+  GRID,
+  type Analysis,
+  type Answer,
+  type Happening,
+  type Inputs,
+  type Kind,
+  type ReplayInfo,
+  type Shown,
+} from "../contract.ts";
+import { LEAD } from "../lead.ts";
+import { clockText, create, find, option, teamColor } from "./page.ts";
+import { language, notice, text, translatePage } from "./text.ts";
+import { showToolbar } from "./toolbar.ts";
+
+const KINDS: Kind[] = ["goal", "save", "shot", "crossbar", "demolition", "highlight"];
+const PROBLEM_MS = 6_000;
+
+translatePage();
+const baking = await connect();
+
+let shown: Shown | null = null;
+/** Changes with what is shown, so that nothing carries over to the next. */
+let subject = "";
+let selected: number | null = null;
+let position: number | null = null;
+const hidden = new Set<Kind>((await baking.storage.get<Kind[]>("hidden")) ?? ["demolition"]);
+let sources: SourceInfo[] = [];
+
+async function call<Name extends keyof Inputs, Output = unknown>(
+  name: Name,
+  input: Inputs[Name],
+): Promise<Output | undefined> {
+  try {
+    return await baking.call<Output>(`${CONTRACT}/${name}`, input, { timeoutMs: 40_000 });
+  } catch (error) {
+    showProblem(text.failed(error instanceof Error ? error.message : String(error)));
+    return undefined;
+  }
+}
+
+let problemTimer = 0;
+function showProblem(problem: string): void {
+  find("problem").textContent = problem;
+  clearTimeout(problemTimer);
+  problemTimer = window.setTimeout(() => (find("problem").textContent = ""), PROBLEM_MS);
+}
+
+// The moments
+
+function moments(): Happening[] {
+  return shown?.analysis?.events.filter(({ kind }) => !hidden.has(kind)) ?? [];
+}
+
+function length(): number {
+  const { seconds = null, events = [] } = shown?.analysis ?? {};
+  return Math.max(seconds ?? 0, events.at(-1)?.seconds ?? 0, 1);
+}
+
+/** The game follows, when it shows this replay. */
+function select(event: Happening): void {
+  selected = event.id;
+  if (shown?.inGame) void call("go", { seconds: event.seconds - LEAD });
+  showMoments();
+}
+
+function step(by: 1 | -1): void {
+  const list = moments();
+  const at = list.findIndex(({ id }) => id === selected);
+  const next = at < 0 ? (by === 1 ? list[0] : list.at(-1)) : list[at + by];
+  if (next) select(next);
+}
+
+/** The same mark on the bar and in the nets. */
+function mark(event: Happening): HTMLButtonElement {
+  const button = create("button", `mark ${event.kind}`);
+  const name = `${clockText(event.seconds)} ${text.tell(event)}`;
+  button.title = name;
+  button.setAttribute("aria-label", name);
+  button.setAttribute("aria-pressed", String(event.id === selected));
+  button.style.setProperty("--team", teamColor(event.team));
+  button.append(create("span"));
+  button.onclick = () => select(event);
+  return button;
+}
+
+function showMoments(): void {
+  const list = moments();
+  const total = length();
+  find("marks").replaceChildren(
+    ...list.map((event) => {
+      const button = mark(event);
+      button.style.left = `${(event.seconds / total) * 100}%`;
+      return button;
+    }),
+  );
+  for (const net of [0, 1]) {
+    find(`net-${net}`).replaceChildren(
+      ...list.flatMap((event) => {
+        if (event.spot?.net !== net) return [];
+        const button = mark(event);
+        // The buttons above already offer the same to the keyboard.
+        button.tabIndex = -1;
+        button.style.left = `${event.spot.x * 100}%`;
+        button.style.bottom = `${event.spot.y * 100}%`;
+        return [button];
+      }),
+    );
+  }
+  const current = list.find(({ id }) => id === selected);
+  find("moment-time").textContent = clockText(current?.seconds ?? position ?? 0);
+  find("moment-name").textContent = current ? text.tell(current) : list.length ? "" : text.noMoment;
+  const at = list.findIndex(({ id }) => id === selected);
+  find<HTMLButtonElement>("previous").disabled = list.length === 0 || at === 0;
+  find<HTMLButtonElement>("next").disabled = list.length === 0 || at === list.length - 1;
+  showPosition();
+}
+
+function showPosition(): void {
+  const seconds = shown?.kind === "live" ? length() : position;
+  find("done").style.width = `${Math.min((seconds ?? 0) / length(), 1) * 100}%`;
+  if (selected === null) find("moment-time").textContent = clockText(seconds ?? 0);
+}
+
+find("previous").onclick = () => step(-1);
+find("next").onclick = () => step(1);
+
+for (const kind of KINDS) {
+  const button = create("button", `chip ${kind}`);
+  button.append(create("span"), text.kinds[kind]);
+  button.setAttribute("aria-pressed", String(!hidden.has(kind)));
+  button.onclick = () => {
+    if (hidden.has(kind)) hidden.delete(kind);
+    else hidden.add(kind);
+    button.setAttribute("aria-pressed", String(!hidden.has(kind)));
+    void baking.storage.set("hidden", [...hidden]);
+    showMoments();
+  };
+  find("kinds").append(button);
+}
+
+// The map
+
+const mapOf = find<HTMLSelectElement>("map-of");
+let mapChoices = "";
+
+function showMapChoices(analysis: Analysis): void {
+  const live = analysis.presence.length === 0;
+  const choices: [string, string][] = live
+    ? [["all", text.everyone], ["0", text.blue], ["1", text.orange]]
+    : analysis.presence.map(({ player, team }, index) => [
+        String(index),
+        player || (team === null ? text.ball : team === 0 ? text.blue : text.orange),
+      ]);
+  const next = JSON.stringify(choices);
+  if (next === mapChoices) return;
+  mapChoices = next;
+  const before = mapOf.value;
+  mapOf.replaceChildren(...choices.map(([value, name]) => option(value, name)));
+  if (choices.some(([value]) => value === before)) mapOf.value = before;
+}
+
+function showMap(): void {
+  const analysis = shown?.analysis;
+  if (!analysis) return;
+  const live = analysis.presence.length === 0;
+  find("map-card").hidden = live && analysis.touches.length === 0 && shown?.kind === "replay";
+  find("map-title").textContent = live ? text.mapLive : text.mapReplay;
+  find("map-note").textContent = live ? text.mapLiveNote : text.mapReplayNote;
+  showMapChoices(analysis);
+
+  const canvas = find<HTMLCanvasElement>("heat");
+  canvas.hidden = live;
+  const layer = analysis.presence[Number(mapOf.value)];
+  const pen = canvas.getContext("2d");
+  if (!live && layer && pen) {
+    const color = getComputedStyle(document.documentElement).getPropertyValue(
+      layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange",
+    );
+    pen.clearRect(0, 0, GRID.columns, GRID.rows);
+    pen.fillStyle = color.trim();
+    for (const [index, value] of layer.cells.entries()) {
+      if (value === 0) continue;
+      pen.globalAlpha = value / 99;
+      pen.fillRect(index % GRID.columns, Math.floor(index / GRID.columns), 1, 1);
+    }
+  }
+  const dots = live
+    ? analysis.touches.filter(([, , team]) => mapOf.value === "all" || String(team) === mapOf.value)
+    : [];
+  find("touches").replaceChildren(
+    ...dots.map(([x, y, team]) => {
+      const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      dot.setAttribute("cx", String(x * 120));
+      dot.setAttribute("cy", String(y * 82));
+      dot.setAttribute("r", "0.9");
+      dot.style.fill = teamColor(team);
+      return dot;
+    }),
+  );
+}
+
+mapOf.onchange = showMap;
+find("field").setAttribute("aria-label", text.field);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showMap);
+
+// The players
+
+function showPlayers({ players }: Analysis): void {
+  const sorted = players
+    .filter(({ team }) => team === 0 || team === 1)
+    .toSorted((a, b) => (a.team ?? 0) - (b.team ?? 0) || b.score - a.score);
+  find("players-card").hidden = sorted.length === 0;
+  find("players").replaceChildren(
+    ...sorted.map(({ name, team, bot, score, goals, assists, saves, shots }) => {
+      const row = create("tr");
+      const who = create("th", "", bot ? `${name} (${text.bot})` : name);
+      who.scope = "row";
+      who.style.color = teamColor(team);
+      const numbers = [score, goals, assists, saves, shots];
+      row.append(who, ...numbers.map((value) => create("td", "", String(value))));
+      return row;
+    }),
+  );
+}
+
+// The whole page
+
+function show(next: Shown): void {
+  const { kind, source, name, analysis } = next;
+  const now = `${kind === "live" ? "match" : kind} ${source} ${name}`;
+  if (now !== subject || (shown?.analysis && !analysis)) selected = null;
+  if (now !== subject) position = null;
+  // A match that begins right after another has the same place.
+  if (kind === "live" && (analysis?.events.length ?? 0) < (shown?.analysis?.events.length ?? 0)) {
+    if (!analysis?.events.some(({ id }) => id === selected)) selected = null;
+  }
+  subject = now;
+  shown = next;
+  if (kind === "live") {
+    const last = moments().at(-1);
+    // The last one, unless the user looks at another.
+    if (selected === null || selected === lastSeen) selected = last?.id ?? null;
+    lastSeen = last?.id ?? null;
+  }
+  follow(source);
+
+  const said = notice(next);
+  find("notice").hidden = said === null;
+  find("content").hidden = said !== null;
+  if (said) {
+    find("notice-title").textContent = said.title;
+    find("notice-text").textContent = said.text;
+    find("propose").hidden = !said.ask;
+  }
+  const state = { live: text.live, match: text.over, nothing: "", replay: next.inGame ? text.inGame : "" };
+  const pc = next.pc && kind !== "nothing" ? next.pc : "";
+  const title = analysis?.title ?? name;
+  find("subtitle").textContent = [title, state[kind], pc].filter(Boolean).join(" · ");
+  find("follow").hidden = !next.chosen;
+  find("score").hidden = !analysis;
+  if (!analysis) return;
+
+  find("blue").textContent = String(analysis.score[0]);
+  find("orange").textContent = String(analysis.score[1]);
+  find("open").hidden = kind !== "replay" || next.inGame;
+  const isReplay = kind === "replay";
+  find("timeline-note").textContent = isReplay
+    ? analysis.complete
+      ? next.inGame
+        ? text.goesToMoment
+        : text.opensToMove
+      : text.partial
+    : kind === "live"
+      ? text.liveNote
+      : text.matchNote;
+  find("nets-note").textContent = isReplay ? text.netsReplayNote : text.netsLiveNote;
+  find("nets-card").hidden = isReplay && !analysis.complete;
+  showMap();
+  showPlayers(analysis);
+  showMoments();
+}
+let lastSeen: number | null = null;
+
+let followed: string | null = null;
+let stopFollowing: Stop | undefined;
+/** Where the game is in the replay. */
+function follow(source: string): void {
+  if (source === followed) return;
+  followed = source;
+  stopFollowing?.();
+  stopFollowing = baking.game.onState(
+    ({ match }: GameState) => {
+      const place = match?.replayPosition;
+      if (!shown?.inGame || !place) return;
+      const fps = shown.analysis?.framesPerSecond;
+      const seconds = place.frame !== null && fps ? place.frame / fps : place.seconds;
+      if (seconds === position) return;
+      position = seconds;
+      showPosition();
+    },
+    { source, maxRate: 10 },
+  );
+}
+
+find("follow").onclick = () => call("follow", null);
+find("propose").onclick = async () => {
+  if (!shown) return;
+  const pc = shown.pc || text.otherPc;
+  const answer = await call<"propose", { problem: Shown["problem"] }>("propose", { source: shown.source });
+  if (answer?.problem === "refused") showProblem(text.refused(pc));
+  else if (answer?.problem === "offline") showProblem(text.offline(pc));
+};
+
+async function openInGame(evenPlaying = false): Promise<void> {
+  if (!shown?.name) return;
+  const { source, name, pc } = shown;
+  const answer = await call<"open", { opened: boolean; playing: boolean; problem: Shown["problem"] }>(
+    "open",
+    { source, name, evenPlaying },
+  );
+  if (answer?.playing) find<HTMLDialogElement>("confirm").showModal();
+  else if (answer?.problem === "offline") showProblem(text.offline(pc || text.thisPc));
+  else if (answer?.problem) showProblem(text.commands(pc || text.otherPc));
+}
+find("open").onclick = () => openInGame();
+find("confirm-no").onclick = () => find<HTMLDialogElement>("confirm").close();
+find("confirm-yes").onclick = () => {
+  find<HTMLDialogElement>("confirm").close();
+  void openInGame(true);
+};
+
+// Choice of a replay
+
+const picker = find<HTMLDialogElement>("picker");
+const search = find<HTMLInputElement>("search");
+const pcs = find<HTMLSelectElement>("pcs");
+let replays: ReplayInfo[] = [];
+
+async function listReplays(): Promise<void> {
+  const source = pcs.value;
+  replays = [];
+  showReplays("…");
+  const answer = await call<"list", Answer<ReplayInfo[]>>("list", { source });
+  if (pcs.value !== source || !answer) return;
+  if (answer.problem !== null) {
+    // The page itself explains it, and offers to ask.
+    const pc = sources.find(({ id }) => id === source)?.name || text.otherPc;
+    const said = answer.problem === "offline" ? text.offline(pc) : `${text[answer.problem](pc)}.`;
+    showReplays(said);
+    if (answer.problem !== "offline") showAsk(source);
+    return;
+  }
+  replays = answer.value;
+  showReplays();
+}
+
+function showAsk(source: string): void {
+  const button = create("button", "main", text.propose);
+  button.onclick = async () => {
+    await call("propose", { source });
+    const pc = sources.find(({ id }) => id === source)?.name || text.otherPc;
+    showReplays(text.askedText(pc));
+  };
+  const item = create("li");
+  item.append(button);
+  find("replays").replaceChildren(item);
+}
+
+function showReplays(note?: string): void {
+  const wanted = search.value.trim().toLowerCase();
+  const found = replays.filter(({ title, name }) => (title ?? name).toLowerCase().includes(wanted));
+  find("replays").replaceChildren(
+    ...found.map(({ name, title, savedAt, score }) => {
+      const button = create("button");
+      const when = new Date(savedAt).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
+      button.append(
+        create("span", "name", title ?? name),
+        create("span", "result", score?.join(" - ") ?? ""),
+        create("span", "soft", when),
+      );
+      button.onclick = () => {
+        picker.close();
+        void call("show", { source: pcs.value, name, open: false });
+      };
+      const item = create("li");
+      item.append(button);
+      return item;
+    }),
+  );
+  const said = note ?? (replays.length === 0 ? text.noReplay : found.length === 0 ? text.noResult : "");
+  find("picker-note").textContent = said;
+  find("picker-note").hidden = said === "";
+  search.hidden = replays.length === 0;
+}
+
+search.placeholder = text.search;
+search.setAttribute("aria-label", text.search);
+search.oninput = () => showReplays();
+pcs.onchange = () => void listReplays();
+find("close").onclick = () => picker.close();
+find("choose").onclick = () => {
+  search.value = "";
+  pcs.replaceChildren(
+    ...sources.map(({ id, name }) => option(id, id === "local" ? text.thisPc : name || text.otherPc)),
+  );
+  if (shown) pcs.value = shown.source;
+  find("pcs-label").hidden = sources.length < 2;
+  picker.showModal();
+  void listReplays();
+};
+
+addEventListener("keydown", (event) => {
+  const target = event.target as HTMLElement;
+  if (target.matches("input, select") || document.querySelector("dialog[open]")) return;
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.key === "ArrowLeft") step(-1);
+  else if (event.key === "ArrowRight") step(1);
+  else return;
+  event.preventDefault();
+});
+
+baking.game.onSources((next) => (sources = next));
+baking.watch<Shown>(`${CONTRACT}/shown`, show);
+await showToolbar(baking);

@@ -23,6 +23,11 @@ export interface SavedReplay {
   header: ReplayHeader | null;
 }
 
+/** The game writes the one of a match in several ways. */
+export function identifier(guid: string): string {
+  return guid.replace(/[^0-9a-z]/gi, "").toUpperCase();
+}
+
 const EXTENSION = ".replay";
 /** Enough for a long match. A larger size means that this is not a replay. */
 const LARGEST_HEADER = 4 * 1024 * 1024;
@@ -35,6 +40,17 @@ export function gameFolders(documents: string[]): string[] {
       join(folder, "My Games", "Rocket League", "TAGame", name),
     ),
   );
+}
+
+/** Of these, the one that the game used last, or `null` when there is none. */
+export async function lastUsed(folders: string[]): Promise<string | null> {
+  const found = await Promise.all(
+    folders.map(async (folder) => {
+      const details = await stat(folder).catch(() => null);
+      return details?.isDirectory() ? [{ folder, at: details.mtimeMs }] : [];
+    }),
+  );
+  return found.flat().toSorted((a, b) => b.at - a.at)[0]?.folder ?? null;
 }
 
 /** Where a PC may keep the documents of its user. */
@@ -67,14 +83,43 @@ export class ReplayFolders {
   /** Headers already read, by path, with the date of the file. */
   readonly #known = new Map<string, SavedReplay>();
 
+  /** Names of replays elsewhere, lowercase, whose files have the date of their match too. */
+  dated: ReadonlySet<string> = new Set();
+
   /** `downloaded` is the one, if any, whose files have the date of their match. */
   constructor(folders: string[], downloaded: string | null = null) {
     this.#folders = folders;
     this.#downloaded = downloaded;
   }
 
-  /** The most recent replays first. Folders that do not exist are skipped. */
+  /**
+   * The most recent replays first. Folders that do not exist are skipped, and a match that
+   * was downloaded, then saved in the game, is only there once.
+   */
   async list(limit: number): Promise<SavedReplay[]> {
+    const replays = await this.#list(limit);
+    const doubles = new Set(await this.#doublesIn(replays));
+    return replays.filter((replay) => !doubles.has(replay));
+  }
+
+  /** The downloaded replays of matches that are also saved elsewhere. */
+  async doubles(limit: number): Promise<SavedReplay[]> {
+    return this.#doublesIn(await this.#list(limit));
+  }
+
+  async #doublesIn(replays: SavedReplay[]): Promise<SavedReplay[]> {
+    const downloaded = this.#downloaded && (await realpath(this.#downloaded).catch(() => null));
+    if (!downloaded) return [];
+    const isOurs = ({ path }: SavedReplay) => dirname(path) === downloaded;
+    const matchOf = ({ header }: SavedReplay) => (header?.guid ? identifier(header.guid) : null);
+    const saved = new Set(replays.filter((replay) => !isOurs(replay)).map(matchOf));
+    return replays.filter((replay) => {
+      const match = matchOf(replay);
+      return match !== null && isOurs(replay) && saved.has(match);
+    });
+  }
+
+  async #list(limit: number): Promise<SavedReplay[]> {
     const files = (await this.#files()).slice(0, limit);
     const replays: SavedReplay[] = [];
     // Not all at once: there may be hundreds of them the first time.
@@ -100,6 +145,7 @@ export class ReplayFolders {
   }
 
   async #isDownloaded(path: string): Promise<boolean> {
+    if (this.dated.has(nameOf(path).toLowerCase())) return true;
     if (this.#downloaded === null) return false;
     return dirname(path) === (await realpath(this.#downloaded).catch(() => null));
   }

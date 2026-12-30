@@ -63,8 +63,13 @@ There are two ways to link an Epic account, and none sees your password:
 BakingCore keeps the access locked with a key of the system. This does not stop a
 program that already runs as you. "Forget this account" ends it at Epic too.
 
-The replays go to a folder of the plugin, with a limit of size that you choose. Those
-that you saved in the game are never touched.
+The replays go to a folder of the plugin, with a limit of size that you choose, and do not
+show in the menus of the game. "Keep in the game" moves one to the folder of the game. A
+setting puts all the next ones there: its list then grows with each match, since nothing
+is ever removed nor replaced in that folder.
+
+A match whose replay is already there is not downloaded. If you save it in the game after
+that, the copy of the plugin goes away.
 
 This needs a version of BakingCore that keeps secrets, later than 0.2.0-beta.4.
 

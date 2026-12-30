@@ -6,7 +6,7 @@ import { downloads } from "./download/index.ts";
 import { CONTRACT, THIS_PC, type Analysis, type Answer, type Clues, type Found, type Inputs, type Progress, type ReplayInfo, type Settings } from "./contract.ts";
 import { decode } from "./decode.ts";
 import { Desk, problemOf } from "./desk.ts";
-import { ReplayFolders, documentFolders, gameFolders } from "./folders.ts";
+import { ReplayFolders, documentFolders, gameFolders, lastUsed } from "./folders.ts";
 import { keysOf, press } from "./keys.ts";
 import type { Answers } from "./matching.ts";
 import { Measurer } from "./measure.ts";
@@ -28,8 +28,9 @@ const report = (error: Error) => baking.log.error(error.message);
 
 const data = process.env.BAKING_DATA;
 const downloaded = data ? join(data, "downloaded") : null;
+const ofGame = gameFolders(await documentFolders());
 const folders = new ReplayFolders(
-  [...gameFolders(await documentFolders()), ...(downloaded ? [downloaded] : [])],
+  [...ofGame, ...(downloaded ? [downloaded] : [])],
   downloaded,
 );
 const decoder = await WebAssembly.compile(await readFile(new URL("decoder.wasm", import.meta.url)));
@@ -239,6 +240,13 @@ setInterval(() => {
   for (const { source, match, replay } of desk.games()) camera.follow(source, match, replay);
 }, CAMERA_EVERY);
 setInterval(() => void desk.retry().catch(report), RETRY_EVERY);
-if (downloaded) await downloads(baking, downloaded, () => shelf.identifiers());
+if (downloaded) {
+  await downloads(baking, downloaded, {
+    saved: () => shelf.identifiers(),
+    doubles: () => shelf.doubles(),
+    gameFolder: () => lastUsed(ofGame),
+    placed: (names) => (folders.dated = new Set(names.map((name) => name.toLowerCase()))),
+  });
+}
 await uploads(baking, folders, () => desk.isPlaying(THIS_PC));
 await baking.ready();

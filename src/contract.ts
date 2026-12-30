@@ -198,8 +198,12 @@ export interface DownloadState {
   added: number | null;
   files: number;
   megabytes: number;
-  /** In megabytes. The oldest files are removed above it. */
+  /** In megabytes. The oldest files are removed above it, only in the folder of the plugin. */
   limit: number;
+  /** Where the next ones go. Nothing is ever removed from the folder of the game. */
+  place: "plugin" | "game";
+  /** The folder of the game was found on this PC. */
+  hasGame: boolean;
   /** Many matches since then: the first ones will soon leave the history of the game. */
   almostFull: boolean;
 }
@@ -386,12 +390,15 @@ export interface Inputs {
   show: { source?: string; name?: string; analysis?: Analysis; open?: boolean };
   seen: { source?: string; key: string };
   follow: null;
-  /** Only for the page of this plugin, like the next three. */
-  setDownload: { enabled?: boolean; limit?: number };
+  /** Only for the page of this plugin, like the next five. */
+  setDownload: { enabled?: boolean; limit?: number; place?: DownloadState["place"] };
   /** Without `code`, invites the user to sign in for a limited link. */
   linkDownload: { code?: string };
   unlinkDownload: null;
   downloadNow: null;
+  /** Whether this replay is in the folder of the plugin, and could go to the one of the game. */
+  canKeep: { name: string };
+  keepInGame: { name: string };
   /** Only for the page of this plugin too. An empty `key` forgets it. */
   setUpload: { enabled?: boolean; visibility?: UploadState["visibility"]; key?: string };
   upload: { name: string };

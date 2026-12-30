@@ -7,11 +7,11 @@
  * on and signs in, nor while the game runs.
  */
 
-import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import type { DownloadProblem, DownloadState } from "../contract.ts";
+import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import type { DownloadProblem, DownloadState, Inputs } from "../contract.ts";
+import { identifier, nameOf } from "../folders.ts";
 import { parseHeader } from "../header.ts";
-import { identifier } from "../matching.ts";
 import { NoSecrets, type Secrets } from "../secrets.ts";
 import { Refused, type Epic, type Invitation, type Link, type Pass } from "./epic.ts";
 import { NotAccepted, type PastMatch } from "./history.ts";
@@ -31,6 +31,7 @@ const MARGIN = 5 * MINUTE;
 /** The history of the game holds 20 matches. */
 const ALMOST_FULL = 16;
 const MOST_KNOWN = 500;
+const MOST_PLACED = 2_000;
 export const LIMITS = { default: 1000, least: 100, most: 20_000 };
 const MEGABYTE = 1024 * 1024;
 
@@ -39,6 +40,9 @@ interface Kept {
   enabled: boolean;
   /** In megabytes. */
   limit: number;
+  place: DownloadState["place"];
+  /** Names of those that went to the folder of the game. */
+  placed: string[];
   linked: Link["kind"] | null;
   lastAt: number | null;
   /** Matches seen since then. */
@@ -59,6 +63,12 @@ export interface Tools {
   storage: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> };
   /** The identifiers of the matches whose replay is already there. */
   saved: () => Promise<Set<string>>;
+  /** The names of the downloaded replays that the user also saved in the game. */
+  doubles: () => Promise<string[]>;
+  /** The folder of the game, or `null` when it is not known. */
+  gameFolder: () => Promise<string | null>;
+  /** The names of the replays that this put there. */
+  placed: (names: string[]) => void;
   changed: () => void;
   warn: (message: string) => void;
 }
@@ -72,6 +82,8 @@ export class Downloader {
   #kept: Kept = {
     enabled: false,
     limit: LIMITS.default,
+    place: "plugin",
+    placed: [],
     linked: null,
     lastAt: null,
     played: 0,
@@ -84,6 +96,7 @@ export class Downloader {
   #asking: AbortController | null = null;
   #working = false;
   #problem: DownloadProblem | null = null;
+  #hasGame = false;
   #files = { count: 0, bytes: 0 };
   #added: number | null = null;
   #wasRunning: boolean | null = null;
@@ -96,12 +109,13 @@ export class Downloader {
 
   async start(): Promise<void> {
     this.#kept = { ...this.#kept, ...((await this.#tools.storage.get(STORED)) as Partial<Kept> | null) };
+    this.#tools.placed(this.#kept.placed);
     await this.#count();
     this.#tools.changed();
   }
 
   get state(): DownloadState {
-    const { enabled, linked, lastAt, limit, played } = this.#kept;
+    const { enabled, linked, lastAt, limit, place, played } = this.#kept;
     const { count, bytes } = this.#files;
     return {
       enabled,
@@ -118,11 +132,14 @@ export class Downloader {
       files: count,
       megabytes: Math.round(bytes / MEGABYTE),
       limit,
+      place,
+      hasGame: this.#hasGame,
       almostFull: enabled && linked !== null && played >= ALMOST_FULL,
     };
   }
 
-  async configure({ enabled, limit }: { enabled?: boolean; limit?: number }): Promise<void> {
+  async configure({ enabled, limit, place }: Inputs["setDownload"]): Promise<void> {
+    if (place === "plugin" || place === "game") this.#kept.place = place;
     if (limit !== undefined) {
       this.#kept.limit = Math.min(Math.max(Math.round(limit), LIMITS.least), LIMITS.most);
       await this.#makeRoom();
@@ -295,6 +312,7 @@ export class Downloader {
     const known = new Set(this.#kept.known);
     let added = 0;
     let failure: unknown = null;
+    const game = this.#kept.place === "game" ? await this.#tools.gameFolder() : null;
     await mkdir(this.#folder, { recursive: true });
     for (const { id, startedAt, replay } of matches) {
       if (!replay || known.has(id) || saved.has(identifier(id))) continue;
@@ -302,11 +320,8 @@ export class Downloader {
         const file = await this.#tools.download(replay);
         // Refuses what is not a replay.
         parseHeader(file);
-        const path = join(this.#folder, `${id}.replay`);
-        await writeFile(`${path}.part`, file);
-        // Its date tells when it was played, as for those that the player saves.
-        await utimes(`${path}.part`, startedAt / 1000, startedAt / 1000);
-        await rename(`${path}.part`, path);
+        await put(join(game ?? this.#folder, `${id}.replay`), file, startedAt);
+        if (game) this.#placedInGame(id);
         known.add(id);
         added += 1;
       } catch (error) {
@@ -319,7 +334,46 @@ export class Downloader {
     return added;
   }
 
-  /** Removes the oldest files above the limit. */
+  /** Whether this replay is in the folder of the plugin, and could go to the one of the game. */
+  async canKeep(name: string): Promise<boolean> {
+    return (await this.#find(name)) !== null && (await this.#tools.gameFolder()) !== null;
+  }
+
+  /** Moves a replay to the folder of the game, where nothing here removes it any more. */
+  async keepInGame(name: string): Promise<boolean> {
+    const [file, game] = [await this.#find(name), await this.#tools.gameFolder()];
+    if (!file || !game) return false;
+    await put(join(game, basename(file.path)), await readFile(file.path), file.at);
+    this.#placedInGame(nameOf(file.path));
+    // The game may have it open: it is then in both, until this is asked again.
+    await rm(file.path, { force: true }).catch(() => {});
+    await this.#count();
+    await this.#keep();
+    return true;
+  }
+
+  /** Removes from the folder of the plugin what the user also saved in the game. Called from time to time. */
+  async tidy(): Promise<void> {
+    if (this.#files.count === 0 || this.#working) return;
+    const files = await Promise.all((await this.#tools.doubles()).map((name) => this.#find(name)));
+    const found = files.filter((file) => file !== null);
+    if (found.length === 0) return;
+    // One that the game has open goes away later.
+    for (const { path } of found) await rm(path, { force: true }).catch(() => {});
+    await this.#count();
+    this.#tools.changed();
+  }
+
+  async #find(name: string) {
+    return (await this.#list()).find(({ path }) => nameOf(path) === name) ?? null;
+  }
+
+  #placedInGame(name: string): void {
+    this.#kept.placed = [...this.#kept.placed.filter((other) => other !== name), name].slice(-MOST_PLACED);
+    this.#tools.placed(this.#kept.placed);
+  }
+
+  /** Removes the oldest files above the limit, only in the folder of the plugin. */
   async #makeRoom(): Promise<void> {
     const files = (await this.#list()).sort((a, b) => b.at - a.at);
     let bytes = 0;
@@ -331,6 +385,7 @@ export class Downloader {
   }
 
   async #count(): Promise<void> {
+    this.#hasGame = (await this.#tools.gameFolder()) !== null;
     const files = await this.#list();
     this.#files = { count: files.length, bytes: files.reduce((all, { size }) => all + size, 0) };
   }
@@ -383,4 +438,12 @@ export class Downloader {
     await this.#tools.storage.set(STORED, this.#kept);
     this.#tools.changed();
   }
+}
+
+/** Never over another file. Its date tells when it was played, as for those that the player saves. */
+async function put(path: string, file: Buffer, at: number): Promise<void> {
+  if (await stat(path).catch(() => null)) return;
+  await writeFile(`${path}.part`, file);
+  await utimes(`${path}.part`, at / 1000, at / 1000);
+  await rename(`${path}.part`, path);
 }

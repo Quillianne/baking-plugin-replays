@@ -1,9 +1,9 @@
 /** The part of the settings about the download, with its texts. */
 
 import type { Baking } from "@bakingcore/sdk";
-import { CONTRACT, type DownloadProblem, type DownloadState, type Inputs } from "../contract.ts";
+import { CONTRACT, THIS_PC, type DownloadProblem, type DownloadState, type Inputs, type Shown } from "../contract.ts";
 import { SIGN_IN } from "../download/page.ts";
-import { create, find, update } from "./page.ts";
+import { create, find, option, update } from "./page.ts";
 import { language } from "./text.ts";
 
 const en = {
@@ -31,6 +31,12 @@ const en = {
   files: (files: number, megabytes: number) => `${files} replays kept here, ${megabytes} MB`,
   limit: "Space for them, in MB",
   limitNote: "The oldest are removed above it. The replays that you saved in the game are never touched.",
+  place: "Put the next ones in",
+  places: { plugin: "The folder of the plugin", game: "The folder of the game" } satisfies Record<DownloadState["place"], string>,
+  inGameNote: "They then show in the menus of the game too. Nothing is ever removed there, so its list grows with each match.",
+  noGame: "The folder of the game was not found on this PC. They go to the one of the plugin until then.",
+  keep: "Keep in the game",
+  kept: "Kept in the game",
   almostFull: "The game only keeps your last 20 matches. Close it for a moment to get their replays before the first ones are gone.",
   problems: {
     playing: "Close Rocket League first: signing in from here could disconnect you.",
@@ -68,6 +74,12 @@ const fr: typeof en = {
   files: (files, megabytes) => `${files} replays gardés ici, ${megabytes} Mo`,
   limit: "Place pour eux, en Mo",
   limitNote: "Au-delà, les plus anciens sont supprimés. Les replays que tu as enregistrés dans le jeu ne sont jamais touchés.",
+  place: "Ranger les prochains dans",
+  places: { plugin: "Le dossier du plugin", game: "Le dossier du jeu" },
+  inGameNote: "Ils apparaissent alors aussi dans les menus du jeu. Rien n’y est jamais supprimé, donc sa liste s’allonge à chaque match.",
+  noGame: "Le dossier du jeu est introuvable sur ce PC. En attendant, ils vont dans celui du plugin.",
+  keep: "Garder dans le jeu",
+  kept: "Gardé dans le jeu",
   almostFull: "Le jeu ne garde que tes 20 derniers matchs. Ferme-le un instant pour récupérer leurs replays avant que les premiers disparaissent.",
   problems: {
     playing: "Ferme d’abord Rocket League : une connexion depuis ici pourrait te déconnecter.",
@@ -81,10 +93,11 @@ const fr: typeof en = {
 };
 const text = language === "fr" ? fr : en;
 
+/** Gives what to call when the page shows something else. */
 export function followDownload(
   baking: Baking,
   call: <Name extends keyof Inputs>(name: Name, input: Inputs[Name]) => Promise<unknown>,
-): void {
+): (shown: Shown) => void {
   const section = find("download");
   const notice = find("download-notice");
 
@@ -164,6 +177,16 @@ export function followDownload(
     ];
   };
 
+  const folder = ({ place, hasGame }: DownloadState): HTMLElement[] => {
+    const label = create("label", "row", text.place);
+    const select = create("select");
+    select.append(...Object.entries(text.places).map(([value, words]) => option(value, words)));
+    select.value = place;
+    select.onchange = () => void call("setDownload", { place: select.value as DownloadState["place"] });
+    label.append(select);
+    return [label, ...(place === "game" ? [soft(hasGame ? text.inGameNote : text.noGame)] : [])];
+  };
+
   const room = ({ files, megabytes, limit }: DownloadState): HTMLElement[] => {
     const label = create("label", "row", text.limit);
     const input = create("input");
@@ -189,9 +212,33 @@ export function followDownload(
             create("p", "warning small", text.warning),
             ...(state.problem ? [create("p", "bad", text.problems[state.problem])] : []),
             ...account(state),
-            ...(state.linked || state.files > 0 ? room(state) : []),
+            ...folder(state),
+            ...(state.files > 0 || (state.linked && state.place === "plugin") ? room(state) : []),
           ]
         : []),
     ]);
   });
+
+  const keep = find<HTMLButtonElement>("keep");
+  let asked = "";
+  return ({ kind, source, name }) => {
+    // Only the PC that has the replay can move it.
+    const now = kind === "replay" && source === THIS_PC && name !== null ? name : "";
+    if (now === asked) return;
+    asked = now;
+    keep.hidden = true;
+    if (now === "") return;
+    keep.disabled = false;
+    keep.textContent = text.keep;
+    void call("canKeep", { name: now }).then((can) => {
+      if (asked === now) keep.hidden = can !== true;
+    });
+    keep.onclick = async () => {
+      keep.disabled = true;
+      const done = await call("keepInGame", { name: now });
+      if (asked !== now) return;
+      keep.disabled = done === true;
+      if (done === true) keep.textContent = text.kept;
+    };
+  };
 }

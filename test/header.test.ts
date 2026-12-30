@@ -94,6 +94,24 @@ test("trusts the date of the file for a downloaded replay", async () => {
   assert.equal(await playedAt(downloaded), 3_000_000);
 });
 
+test("shows a match once when it was downloaded, then saved in the game", async () => {
+  const [game, plugin] = [join(root, "game"), join(root, "plugin")];
+  const save = async (folder: string, name: string, guid?: string) => {
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, `${name}.replay`), replayBytes(guid ? { guid } : {}));
+  };
+  await save(game, "saved", "0A1B-2C3D");
+  await save(game, "saved again", "0A1B-2C3D");
+  await save(plugin, "double", "0a1b2c3d");
+  await save(plugin, "only here", "FFFF");
+  await save(plugin, "unknown");
+  await save(game, "unknown too");
+  const folders = new ReplayFolders([game, plugin], plugin);
+  const names = (replays: { name: string }[]) => replays.map(({ name }) => name).sort();
+  assert.deepEqual(names(await folders.list(10)), ["only here", "saved", "saved again", "unknown", "unknown too"]);
+  assert.deepEqual(names(await folders.doubles(10)), ["double"]);
+});
+
 test("knows the name of a replay from its path", () => {
   assert.equal(nameOf("C:\\Users\\a\\Demos\\0A1B.replay"), "0A1B");
   assert.equal(nameOf("0A1B"), "0A1B");

@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.8",
+  "version": "1.9",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -827,7 +827,7 @@
         },
         "limit": {
           "type": "number",
-          "description": "In megabytes. The oldest files are removed above it."
+          "description": "In megabytes. The oldest files are removed above it. Only in the folder of the plugin."
         },
         "almostFull": {
           "type": "boolean",
@@ -855,6 +855,17 @@
             "code",
             "until"
           ]
+        },
+        "place": {
+          "enum": [
+            "plugin",
+            "game"
+          ],
+          "description": "The folder where the next ones go. Nothing is ever removed from the one of the game."
+        },
+        "hasGame": {
+          "type": "boolean",
+          "description": "The folder of the game was found on this PC."
         }
       },
       "required": [
@@ -866,7 +877,9 @@
         "files",
         "megabytes",
         "limit",
-        "almostFull"
+        "almostFull",
+        "place",
+        "hasGame"
       ]
     },
     "upload": {
@@ -3557,7 +3570,7 @@
       "remote": true
     },
     "setDownload": {
-      "description": "Only for the page of this plugin. Turns the download on or off, and limits its folder.",
+      "description": "Only for the page of this plugin. Turns the download on or off, chooses its folder and limits the one of the plugin.",
       "input": {
         "type": "object",
         "properties": {
@@ -3566,6 +3579,12 @@
           },
           "limit": {
             "type": "number"
+          },
+          "place": {
+            "enum": [
+              "plugin",
+              "game"
+            ]
           }
         }
       }
@@ -3587,6 +3606,40 @@
     },
     "downloadNow": {
       "description": "Only for the page of this plugin. Gets the replays without waiting for the end of the game."
+    },
+    "canKeep": {
+      "description": "Only for the page of this plugin. Whether this replay is in the folder of the plugin, and could go to the one of the game.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "keepInGame": {
+      "description": "Only for the page of this plugin. Moves this replay to the folder of the game.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "output": {
+        "type": "boolean"
+      }
     },
     "setUpload": {
       "description": "Only for the page of this plugin. Changes the upload. An empty `key` forgets it.",

@@ -1,7 +1,7 @@
 /** Finds the replay of a match that was followed live. */
 
 import type { Clues, Found, ReplayInfo } from "./contract.ts";
-import type { SavedReplay } from "./folders.ts";
+import { identifier, type SavedReplay } from "./folders.ts";
 import type { ReplayHeader } from "./header.ts";
 
 const MINUTE = 60_000;
@@ -99,11 +99,6 @@ function common(match: Clues, header: ReplayHeader): number {
 function sameAccount(one: string, other: string): boolean {
   const [, uid] = one.toLowerCase().split("|");
   return uid !== undefined && uid === other.toLowerCase().split("|")[1];
-}
-
-/** The game writes them in several ways. */
-export function identifier(guid: string): string {
-  return guid.replace(/[^0-9a-z]/gi, "").toUpperCase();
 }
 
 export function info({ name, savedAt, header }: SavedReplay): ReplayInfo {

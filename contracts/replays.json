@@ -785,7 +785,7 @@
       ]
     },
     "settings": {
-      "description": "What the camera does in a replay.",
+      "description": "What the camera does in a replay, and how the page works.",
       "type": "object",
       "properties": {
         "startOnMe": {
@@ -795,6 +795,10 @@
         "viewOfMoment": {
           "type": "boolean",
           "description": "Going to a moment also goes to the view of the player who made it."
+        },
+        "lightField": {
+          "type": "boolean",
+          "description": "The page works out who holds the field in a lighter way."
         },
         "knowsMe": {
           "type": "boolean",
@@ -3980,6 +3984,10 @@
           "viewOfMoment": {
             "type": "boolean",
             "description": "Going to a moment also goes to the view of the player who made it."
+          },
+          "lightField": {
+            "type": "boolean",
+            "description": "The page works out who holds the field in a lighter way."
           }
         }
       }

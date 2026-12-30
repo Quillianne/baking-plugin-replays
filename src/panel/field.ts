@@ -1,8 +1,8 @@
 /** The field from above: who holds it, or where someone or the ball was. */
 
 import { FIELD, PATH, type Analysis, type Presence } from "../contract.ts";
-import { carOf, frontAt, held, type Front } from "../front.ts";
-import { WHOLE, colorOf, drawFront, drawHeat, type Period } from "./map.ts";
+import { carOf, groundAt, held, type Front, type Ground, type Model } from "../front.ts";
+import { WHOLE, colorOf, drawFront, drawHeat, drawSure, type Period } from "./map.ts";
 import { create, find, teamColor, update } from "./page.ts";
 import { nameOf } from "./sides.ts";
 import { text } from "./text.ts";
@@ -40,15 +40,18 @@ export function prepareField({ position, isHeld }: Cursor) {
   let presence: Presence[] | null = null;
   let presenceKey = "";
   let requested = false;
-  /** Where the front is drawn, and the one that it goes to. */
+  let model: Model = "full";
+  /** Where the front is drawn, and the step of the one that it goes to. */
   let seen: Front | null = null;
-  let wanted: { line: Front | null; step: number } | null = null;
+  let last: number | null = null;
   let moving = 0;
 
   /** Goes to a front, at once unless it only follows the match. */
-  function moveTo(line: Front | null, step: number, follows: boolean): void {
-    follows &&= wanted !== null && Math.abs(step - wanted.step) <= FOLLOWS && !isCalm.matches;
-    wanted = { line, step };
+  function moveTo(ground: Ground | null, step: number, follows: boolean): void {
+    const line = ground?.line ?? null;
+    const pictures = ground?.sure ? drawSure(ground.sure) : null;
+    follows &&= last !== null && Math.abs(step - last) <= FOLLOWS && !isCalm.matches;
+    last = step;
     cancelAnimationFrame(moving);
     const move = () => {
       seen = follows && seen && line
@@ -57,7 +60,7 @@ export function prepareField({ position, isHeld }: Cursor) {
             return Math.abs(x - from) < 0.002 ? x : from + (x - from) * EASE;
           })
         : line;
-      drawFront(find("heat"), seen);
+      drawFront(find("heat"), seen, pictures);
       if (line && seen?.some((x, row) => x !== line[row])) moving = requestAnimationFrame(move);
     };
     move();
@@ -123,7 +126,7 @@ export function prepareField({ position, isHeld }: Cursor) {
     const knowsPaths = all.some(({ team, path }) => team !== null && path);
     const now = current(all, knowsPaths);
     showChoices(all, knowsPaths, now);
-    find("map-note").textContent = live ? text.mapLiveNote : now === FRONT ? text.frontNote : text.heatNote;
+    find("map-note").textContent = live ? text.mapLiveNote : now === FRONT ? text.frontNotes[model] : text.heatNote;
     find("heat").hidden = live;
     find("periods").hidden = now === FRONT || !knowsPaths;
     find("shares").hidden = now !== FRONT;
@@ -139,13 +142,13 @@ export function prepareField({ position, isHeld }: Cursor) {
     }
     const quick = isHeld() && when !== "match";
     const colors = ["--ground", "--blue", "--orange"].map(colorOf);
-    const drawing = [now, ...(now === FRONT ? [step] : [...period, quick]), ...colors, presenceKey].join(" ");
+    const drawing = [now, ...(now === FRONT ? [model, step] : [...period, quick]), ...colors, presenceKey].join(" ");
     const of = all.find((one) => keyOf(one) === now);
     if (!live && drawing !== drawn) {
       if (now === FRONT) {
-        const line = frontAt(all, step);
-        moveTo(line, step, drawn.startsWith(`${FRONT} `) && drawn.endsWith(presenceKey));
-        showShares(line && held(line));
+        const ground = groundAt(all, step, model);
+        moveTo(ground, step, drawn.startsWith(`${FRONT} ${model} `) && drawn.endsWith(presenceKey));
+        showShares(ground && held(ground.line));
       } else if (of) {
         cancelAnimationFrame(moving);
         drawHeat(find("heat"), { presence: all, of, period, quick, isShort: when === "last" });
@@ -166,6 +169,10 @@ export function prepareField({ position, isHeld }: Cursor) {
       analysis = next;
       // Only its start could be read.
       find("map-card").hidden = fromReplay && next.presence.length === 0 && next.touches.length === 0;
+      draw();
+    },
+    use(next: Model): void {
+      model = next;
       draw();
     },
     /** At most once for each picture on the screen. */

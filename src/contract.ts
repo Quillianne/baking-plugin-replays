@@ -171,6 +171,8 @@ export interface Settings {
   startOnMe: boolean;
   /** Going to a moment also goes to the view of the player who made it. */
   viewOfMoment: boolean;
+  /** The page works out who holds the field in a lighter way. */
+  lightField: boolean;
 }
 
 export type DownloadProblem =

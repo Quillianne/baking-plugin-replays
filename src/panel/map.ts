@@ -1,7 +1,7 @@
 /** The map: how long each one stayed where, or where the ball was touched. */
 
 import { GRID, type Presence } from "../contract.ts";
-import type { Front } from "../front.ts";
+import type { Front, Sure } from "../front.ts";
 import { LEVELS, SPREAD, WIDE, levels, smooth, spent, type Grid } from "../heat.ts";
 
 export type Period = [from: number, to: number];
@@ -67,8 +67,27 @@ export function drawHeat(
   pen?.putImageData(image, 0, 0);
 }
 
-/** The ground that each team holds, with the front between them. */
-export function drawFront(canvas: HTMLCanvasElement, line: Front | null): void {
+/** How much of the color of a team its ground takes: the same everywhere, or the most. */
+const FLAT = 0.38;
+const SUREST = 0.62;
+
+/** One small picture for each team, which fades where nobody is sure to come first. */
+export function drawSure({ columns, rows, values }: Sure): HTMLCanvasElement[] {
+  return ([["--blue", 1], ["--orange", -1]] as const).map(([name, side]) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [columns, rows];
+    const image = new ImageData(columns, rows);
+    const [red = 0, green = 0, blue = 0] = colorOf(name);
+    for (const [at, value] of values.entries()) {
+      image.data.set([red, green, blue, Math.round(Math.max(value * side, 0) * SUREST * 255)], at * 4);
+    }
+    canvas.getContext("2d")?.putImageData(image, 0, 0);
+    return canvas;
+  });
+}
+
+/** The ground that each team holds, with the front between them. Without pictures, in flat colors. */
+export function drawFront(canvas: HTMLCanvasElement, line: Front | null, pictures: HTMLCanvasElement[] | null): void {
   const pen = canvas.getContext("2d");
   if (!pen) return;
   const [width, height] = [canvas.width, canvas.height] = [960, 656];
@@ -78,19 +97,25 @@ export function drawFront(canvas: HTMLCanvasElement, line: Front | null): void {
     const y = Math.min(Math.max((at - 0.5) / line.length, 0), 1);
     return [x * width, y * height] as const;
   });
-  const trace = (from?: number) => {
+  for (const [team, [name, end]] of ([["--blue", 0], ["--orange", width]] as const).entries()) {
+    pen.save();
     pen.beginPath();
-    if (from !== undefined) pen.moveTo(from, 0);
+    pen.moveTo(end, 0);
     for (const [x, y] of points) pen.lineTo(x, y);
-    if (from !== undefined) pen.lineTo(from, height);
-  };
-  // Light enough to leave the players and the nets in front.
-  for (const [name, end] of [["--blue", 0], ["--orange", width]] as const) {
-    trace(end);
-    pen.fillStyle = `rgb(${shades(name, 1, 0.38)[0]?.join(" ")})`;
-    pen.fill();
+    pen.lineTo(end, height);
+    const picture = pictures?.[team];
+    if (picture) {
+      pen.clip();
+      pen.imageSmoothingQuality = "high";
+      pen.drawImage(picture, 0, 0, width, height);
+    } else {
+      pen.fillStyle = `rgb(${shades(name, 1, FLAT)[0]?.join(" ")})`;
+      pen.fill();
+    }
+    pen.restore();
   }
-  trace();
+  pen.beginPath();
+  for (const [x, y] of points) pen.lineTo(x, y);
   pen.strokeStyle = `rgb(${colorOf("--text").join(" ")})`;
   pen.lineWidth = 5;
   pen.stroke();

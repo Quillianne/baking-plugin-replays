@@ -2,7 +2,7 @@
   "id": "baking.replays",
   "name": "Replays",
   "version": "1.0.0",
-  "api": 1,
+  "api": 2,
   "description": "Finds the replay of each match, and shows how it was played.",
   "author": "Quillianne",
   "license": "GPL-3.0-or-later",

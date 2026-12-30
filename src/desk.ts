@@ -16,6 +16,8 @@ const COMMAND_DELAY = 1_000;
 const REOPENING = 15_000;
 /** Meanwhile, the page does not show another match for a blink. */
 const DOUBT = 1_500;
+/** The game has no match at all while it opens a replay again. */
+const AWAY = 3_000;
 const DEFAULT_FPS = 30;
 /** The last matches, for the plugins that keep them. */
 const REMEMBERED = 8;
@@ -38,6 +40,8 @@ interface Game {
   replay: string | null;
   /** The one that was just closed, in case the game opens it again. */
   closed: { name: string; at: number } | null;
+  /** Since when there is no match, with a replay that may come back. */
+  awaySince: number | null;
   /** Since when the game no longer says that a replay is open. */
   doubtSince: number | null;
 }
@@ -113,6 +117,12 @@ export class Desk {
     const before = game.state;
     game.state = state;
     const { match } = state;
+    if (match) game.awaySince = null;
+    else if (before?.match && game.replay !== null) {
+      game.awaySince = Date.now();
+      // Nothing more may come from a game without a match.
+      setTimeout(() => this.#outside.changed(), AWAY).unref();
+    }
     if (match) {
       const { closed } = game;
       const recent = closed && Date.now() - closed.at < REOPENING ? closed.name : null;
@@ -199,7 +209,8 @@ export class Desk {
     const game = this.#games.get(source);
     return (
       name !== null &&
-      game?.state?.match != null &&
+      game?.state != null &&
+      (game.state.match !== null || (game.awaySince !== null && Date.now() - game.awaySince < AWAY)) &&
       game.replay?.toLowerCase() === name.toLowerCase()
     );
   }
@@ -337,7 +348,7 @@ export class Desk {
   #game(source: string): Game {
     let game = this.#games.get(source);
     if (!game) {
-      game = { state: null, live: null, replay: null, closed: null, doubtSince: null };
+      game = { state: null, live: null, replay: null, closed: null, awaySince: null, doubtSince: null };
       this.#games.set(source, game);
     }
     return game;

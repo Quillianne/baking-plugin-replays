@@ -60,10 +60,11 @@ function desk(answer: () => Answer<Analysis> = () => ({ value: analysis(), probl
   const sent: unknown[] = [];
   const read: string[] = [];
   const camera: unknown[] = [];
+  const changes = { count: 0 };
   const desk = new Desk({
     send: async (command, source) => void sent.push([source, command]),
     read: async (source, name) => (read.push(`${source}/${name}`), answer()),
-    changed: () => {},
+    changed: () => void changes.count++,
     opened: (source) => void camera.push(["opened", source]),
     moved: (source, player, team) => void camera.push(["moved", source, player, team]),
   });
@@ -71,7 +72,7 @@ function desk(answer: () => Answer<Analysis> = () => ({ value: analysis(), probl
     { id: "local", name: "", active: true, connection: "connected" },
     { id: "pc-1", name: "Salon", active: false, connection: "connected" },
   ]);
-  return { desk, sent, read, camera };
+  return { desk, sent, read, camera, changes };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 const replay = (frame: number, changes: Partial<Match> = {}) =>
@@ -92,7 +93,9 @@ test("shows the match, then the replay that the user opens, then their choice", 
   assert.equal(one.shown.loading, true);
   await settle();
   assert.deepEqual([one.shown.kind, one.shown.name, one.shown.inGame], ["replay", "ABC", true]);
-  // The game opens it again after a move, and does not say that it is one.
+  // The game opens it again after a move, first without a match, then without saying that it is one.
+  one.update(state(null), "local");
+  assert.deepEqual([one.shown.name, one.shown.inGame], ["ABC", true]);
   one.update(state(match({ key: "R2", perspective: "unknown" })), "local");
   assert.equal(one.shown.name, "ABC");
   one.update(replay(30, { key: "R2", savedReplay: null }), "local");
@@ -105,6 +108,18 @@ test("shows the match, then the replay that the user opens, then their choice", 
   one.update(state(match({ key: "M2" })), "local");
   assert.equal(one.shown.kind, "live");
   assert.deepEqual(read, ["local/ABC", "pc-1/DEF", "local/ABC"]);
+});
+
+test("a replay that does not come back is no longer open in the game", async (context) => {
+  const { desk: one, changes } = desk();
+  one.update(replay(0), "local");
+  await settle();
+  context.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  one.update(state(null), "local");
+  assert.equal(one.shown.inGame, true);
+  const before = changes.count;
+  context.mock.timers.tick(3000);
+  assert.deepEqual([one.shown.name, one.shown.inGame, changes.count - before], ["ABC", false, 1]);
 });
 
 test("shows a replay before its players are measured", async () => {

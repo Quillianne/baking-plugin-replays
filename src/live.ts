@@ -1,0 +1,202 @@
+/** Tells a match while it takes place, from what the game says. */
+
+import type { GameEvent, GameState, Match, PlayerRef } from "@bakingcore/sdk";
+import type { Analysis, Happening, Touch } from "./contract.ts";
+import { FIELD } from "./contract.ts";
+import { netOf, ownNet, spot, type Place } from "./nets.ts";
+
+/** A save is told a little after the touch that made it. */
+const SAVE_AFTER = 2_000;
+const SHOT_BEFORE = 5_000;
+const SECOND = 1_000;
+
+/** With no limit, a match left open all night would fill the memory. */
+const MOST = 5_000;
+
+interface Action {
+  at: number;
+  event: Happening;
+}
+
+export class Live {
+  readonly key: string;
+  #match: Match | null = null;
+  #started = false;
+  /** Seconds of play that went by, as the clock of the game showed them. */
+  #seconds = 0;
+  #tickedAt: number | null = null;
+  #events: Happening[] = [];
+  #touches: Touch[] = [];
+  #lastTouch = new Map<number, { at: number; place: Place }>();
+  /** Shots that led to nothing yet. */
+  #shots: Action[] = [];
+  #nextId = 0;
+
+  constructor(key: string) {
+    this.key = key;
+  }
+
+  get analysis(): Analysis | null {
+    const match = this.#match;
+    if (!match) return null;
+    const score = (number: number) => match.teams.find((team) => team.number === number)?.score ?? 0;
+    return {
+      title: null,
+      map: match.arena || null,
+      score: [score(0), score(1)],
+      seconds: this.#started ? this.#seconds : null,
+      framesPerSecond: null,
+      events: [...this.#events],
+      players: match.players.map(({ id, name, team, stats }) => ({
+        name,
+        team,
+        bot: /\|0*(\||$)/.test(id),
+        score: stats.score,
+        goals: stats.goals,
+        assists: stats.assists,
+        saves: stats.saves,
+        shots: stats.shots,
+      })),
+      touches: [...this.#touches],
+      presence: [],
+      complete: !match.joinedInProgress,
+    };
+  }
+
+  update({ match }: GameState): void {
+    if (match?.key === this.key) this.#match = match;
+  }
+
+  /** Says whether there is something new to show. */
+  add(event: GameEvent): boolean {
+    if (event.matchKey !== this.key || event.inReplay) return false;
+    const { at } = event;
+    switch (event.type) {
+      case "roundStarted":
+        this.#started = true;
+        this.#tickedAt = at;
+        return true;
+      case "clockChanged":
+        this.#started = true;
+        // The change to overtime sets the clock back, and no time went by.
+        if (this.#tickedAt === null || at - this.#tickedAt > SECOND / 4) this.#seconds++;
+        this.#tickedAt = at;
+        return true;
+      case "ballHit": {
+        const { players, location } = event.data;
+        for (const player of players) {
+          this.#lastTouch.set(player.shortcut, { at, place: location });
+        }
+        const [first] = players;
+        if (this.#touches.length < MOST) {
+          this.#touches.push([along(location.y), across(location.x), first?.team ?? null]);
+        }
+        return true;
+      }
+      case "goalScored": {
+        const { scorer, assister, location } = event.data;
+        this.#takeShot(at, (shot) => shot.player === scorer?.name);
+        // Without a scorer, the net still says for which team it counts.
+        const net = netOf(location.y);
+        this.#add(at, {
+          kind: "goal",
+          ...who(scorer),
+          team: scorer?.team ?? (net === 1 ? 0 : 1),
+          other: assister?.name ?? null,
+          spot: spot(net, location),
+        });
+        return true;
+      }
+      case "crossbarHit": {
+        const { location, lastTouch } = event.data;
+        const place = spot(netOf(location.y), location);
+        this.#add(at, { kind: "crossbar", ...who(lastTouch), spot: place });
+        return true;
+      }
+      case "statEarned":
+        return this.#earned(at, event.data);
+      default:
+        return false;
+    }
+  }
+
+  #earned(
+    at: number,
+    { stat, player, other }: { stat: string; player: PlayerRef | null; other: PlayerRef | null },
+  ): boolean {
+    switch (stat) {
+      case "Shot": {
+        const event = this.#add(at, { kind: "shot", ...who(player) });
+        this.#shots.push({ at, event });
+        return true;
+      }
+      case "Save":
+      case "EpicSave": {
+        // Both are earned for the same action, in either order.
+        const known = this.#events.findLast(
+          (event) => event.kind === "save" && event.player === player?.name,
+        );
+        if (known && this.#now(at) - known.seconds < 1) {
+          known.epic ||= stat === "EpicSave";
+          return true;
+        }
+        const shot = this.#takeShot(at, (shot) => shot.team !== player?.team);
+        const touch = player && this.#lastTouch.get(player.shortcut);
+        const net = ownNet(player?.team ?? null);
+        this.#add(at, {
+          kind: "save",
+          ...who(player),
+          other: shot?.player ?? null,
+          epic: stat === "EpicSave",
+          spot: net !== null && touch && at - touch.at < SAVE_AFTER ? spot(net, touch.place) : null,
+        });
+        return true;
+      }
+      case "Demolish":
+      case "Demolition":
+        this.#add(at, { kind: "demolition", ...who(player), other: other?.name ?? null });
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** The shot that led to this is not told apart from it. */
+  #takeShot(at: number, isRight: (shot: Happening) => boolean): Happening | null {
+    const shot = this.#shots.findLast((shot) => at - shot.at < SHOT_BEFORE && isRight(shot.event));
+    if (!shot) return null;
+    this.#shots = this.#shots.filter((other) => other !== shot);
+    this.#events = this.#events.filter((event) => event !== shot.event);
+    return shot.event;
+  }
+
+  #now(at: number): number {
+    const since = this.#tickedAt === null ? 0 : Math.min(at - this.#tickedAt, SECOND - 1);
+    return this.#seconds + Math.floor(Math.max(since, 0) / 10) / 100;
+  }
+
+  #add(at: number, event: Partial<Happening> & Pick<Happening, "kind">): Happening {
+    const added = {
+      id: this.#nextId++,
+      seconds: this.#now(at),
+      player: null,
+      team: null,
+      other: null,
+      epic: false,
+      spot: null,
+      ...event,
+    };
+    if (this.#events.length < MOST) this.#events.push(added);
+    return added;
+  }
+}
+
+function who(player: PlayerRef | null) {
+  return { player: player?.name ?? null, team: player?.team ?? null };
+}
+
+const thousandth = (value: number) => Math.round(Math.min(Math.max(value, 0), 1) * 1000) / 1000;
+/** From the back of the blue net to the back of the orange one. */
+export const along = (y: number) => thousandth(y / FIELD.length + 0.5);
+/** From top to bottom, with the blue net on the left. */
+export const across = (x: number) => thousandth(0.5 - x / FIELD.width);

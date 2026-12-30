@@ -403,7 +403,9 @@ function showTeams({ teams, control }: Analysis, isReplay: boolean): void {
     part.style.width = `${blue + orange === 0 ? 50 : (blue / (blue + orange)) * 100}%`;
     bar.append(part);
     bar.setAttribute("aria-hidden", "true");
-    row.append(create("dt", "", name), create("dd", "blue", write(blue)), bar, create("dd", "orange", write(orange)));
+    // Both parts of a whole add up to 100 once rounded.
+    const left = write === percent ? 1 - Math.round(blue * 100) / 100 : orange;
+    row.append(create("dt", "", name), create("dd", "blue", write(blue)), bar, create("dd", "orange", write(left)));
     return [row];
   });
   find("teams-card").hidden = rows.length === 0;

@@ -83,13 +83,15 @@ export function usualSize(matches: ProgressMatch[]): number {
 
 export function prepareProgress(
   call: <Name extends keyof Inputs>(name: Name, input: Inputs[Name]) => Promise<unknown>,
-  pcShown: () => { source: string; pc: string },
+  /** `canTell`: the user can say which player they are. */
+  pcShown: () => { source: string; pc: string; canTell: boolean },
 ): void {
   const dialog = find<HTMLDialogElement>("progress");
   const sizes = find<HTMLSelectElement>("progress-size");
   const note = find("progress-note");
   let source = THIS_PC;
   let pc = "";
+  let canTell = false;
   let read: Progress | null = null;
   let waiting: number | undefined;
 
@@ -101,7 +103,8 @@ export function prepareProgress(
     find("progress-size-label").hidden = sizes.options.length < 2;
     find("progress-summary").textContent = some.length > 0 ? words.summary(some.length, wins) : "";
     const said = !read ? words.reading : !read.knowsMe ? words.unknownMe : matches.length === 0 ? words.none : read.measuring ? words.measuring : "";
-    note.textContent = said;
+    const isLost = read !== null && matches.length === 0 && canTell && source === THIS_PC;
+    note.textContent = isLost ? `${said} ${words.tellMe}` : said;
     note.hidden = said === "";
     update(find("progress-figures"), some, () => {
       if (some.length === 0) return [];
@@ -155,7 +158,7 @@ export function prepareProgress(
   };
 
   find("open-progress").onclick = () => {
-    ({ source, pc } = pcShown());
+    ({ source, pc, canTell } = pcShown());
     read = null;
     sizes.replaceChildren();
     dialog.showModal();

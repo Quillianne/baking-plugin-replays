@@ -81,6 +81,19 @@ test("finds the replays of every folder, and nothing else", async () => {
   assert.equal((await replays.find("old"))?.header?.title, "Renamed");
 });
 
+test("trusts the date of the file for a downloaded replay", async () => {
+  const [saved, downloaded] = [join(root, "saved"), join(root, "downloaded")];
+  for (const folder of [saved, downloaded]) {
+    await mkdir(folder);
+    await writeFile(join(folder, "one.replay"), replayBytes({ date: "2026-12-28 21-14-05" }));
+    await utimes(join(folder, "one.replay"), 3000, 3000);
+  }
+  const playedAt = async (folder: string) =>
+    (await new ReplayFolders([folder], downloaded).find("one"))?.header?.playedAt;
+  assert.equal(await playedAt(saved), new Date(2026, 11, 28, 21, 14, 5).getTime());
+  assert.equal(await playedAt(downloaded), 3_000_000);
+});
+
 test("knows the name of a replay from its path", () => {
   assert.equal(nameOf("C:\\Users\\a\\Demos\\0A1B.replay"), "0A1B");
   assert.equal(nameOf("0A1B"), "0A1B");

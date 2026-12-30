@@ -63,11 +63,14 @@ async function chosenDocuments(): Promise<string[]> {
 
 export class ReplayFolders {
   readonly #folders: string[];
+  readonly #downloaded: string | null;
   /** Headers already read, by path, with the date of the file. */
   readonly #known = new Map<string, SavedReplay>();
 
-  constructor(folders: string[]) {
+  /** `downloaded` is the one, if any, whose files have the date of their match. */
+  constructor(folders: string[], downloaded: string | null = null) {
     this.#folders = folders;
+    this.#downloaded = downloaded;
   }
 
   /** The most recent replays first. Folders that do not exist are skipped. */
@@ -96,6 +99,11 @@ export class ReplayFolders {
     return real && path && dirname(path) === real ? path : null;
   }
 
+  async #isDownloaded(path: string): Promise<boolean> {
+    if (this.#downloaded === null) return false;
+    return dirname(path) === (await realpath(this.#downloaded).catch(() => null));
+  }
+
   async contents({ path }: SavedReplay): Promise<Buffer> {
     if ((await stat(path)).size > LARGEST_FILE) throw new Error("this is not a replay");
     return readFile(path);
@@ -122,6 +130,8 @@ export class ReplayFolders {
     }
     // A replay that this cannot read may still open in the game.
     const header = await readHeader(path).catch(() => null);
+    // The servers write their own time in the replay, without its zone.
+    if (header && (await this.#isDownloaded(path))) header.playedAt = savedAt;
     const replay = { name: nameOf(path), path, savedAt, header };
     // It may still be being written.
     if (header) this.#known.set(path, replay);

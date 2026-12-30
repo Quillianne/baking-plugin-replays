@@ -26,10 +26,10 @@ const report = (error: Error) => baking.log.error(error.message);
 
 const data = process.env.BAKING_DATA;
 const downloaded = data ? join(data, "downloaded") : null;
-const folders = new ReplayFolders([
-  ...gameFolders(await documentFolders()),
-  ...(downloaded ? [downloaded] : []),
-]);
+const folders = new ReplayFolders(
+  [...gameFolders(await documentFolders()), ...(downloaded ? [downloaded] : [])],
+  downloaded,
+);
 const decoder = await WebAssembly.compile(await readFile(new URL("decoder.wasm", import.meta.url)));
 const measurer = new Measurer(
   decoder,

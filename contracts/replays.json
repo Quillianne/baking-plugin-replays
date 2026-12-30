@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.5",
+  "version": "1.6",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -773,6 +773,96 @@
         "startOnMe",
         "viewOfMoment",
         "knowsMe"
+      ]
+    },
+    "download": {
+      "description": "The automatic download of the replays of this PC, which is off unless the user wants it.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "linked": {
+          "type": "boolean",
+          "description": "The user signed in to Epic."
+        },
+        "invitation": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The page of Epic to open, while the user signs in.",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "until": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "url",
+            "code",
+            "until"
+          ]
+        },
+        "working": {
+          "type": "boolean"
+        },
+        "problem": {
+          "enum": [
+            "playing",
+            "signIn",
+            "expired",
+            "version",
+            "network",
+            "oldApp",
+            "noSecrets",
+            null
+          ]
+        },
+        "lastAt": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "When it last worked."
+        },
+        "added": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Replays that the last time gave."
+        },
+        "files": {
+          "type": "number"
+        },
+        "megabytes": {
+          "type": "number"
+        },
+        "limit": {
+          "type": "number",
+          "description": "In megabytes. The oldest files are removed above it."
+        },
+        "almostFull": {
+          "type": "boolean",
+          "description": "Many matches since then: the first ones will soon leave the history of the game."
+        }
+      },
+      "required": [
+        "enabled",
+        "linked",
+        "working",
+        "problem",
+        "lastAt",
+        "files",
+        "megabytes",
+        "limit",
+        "almostFull"
       ]
     }
   },
@@ -3116,6 +3206,33 @@
           }
         }
       }
+    },
+    "pathHere": {
+      "description": "Used by this plugin from another PC, to open a replay that the game does not find by its name.",
+      "remote": true
+    },
+    "setDownload": {
+      "description": "Only for the page of this plugin. Turns the download on or off, and limits its folder.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "linkDownload": {
+      "description": "Only for the page of this plugin. Starts to sign in to Epic."
+    },
+    "unlinkDownload": {
+      "description": "Only for the page of this plugin. Forgets the account."
+    },
+    "downloadNow": {
+      "description": "Only for the page of this plugin. Gets the replays without waiting for the end of the game."
     }
   },
   "points": {

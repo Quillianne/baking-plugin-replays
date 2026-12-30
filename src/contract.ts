@@ -166,6 +166,41 @@ export interface Settings {
   viewOfMoment: boolean;
 }
 
+export type DownloadProblem =
+  /** The game runs: signing in again could disconnect the player. */
+  | "playing"
+  /** Epic wants the user to sign in again. */
+  | "signIn"
+  /** The user did not finish on the page of Epic in time. */
+  | "expired"
+  /** The servers refuse, often because the game was just updated. */
+  | "version"
+  | "network"
+  /** The app or the system cannot keep a secret. */
+  | "oldApp"
+  | "noSecrets";
+
+/** The automatic download of the replays of this PC, which is off unless the user wants it. */
+export interface DownloadState {
+  enabled: boolean;
+  /** The user signed in to Epic. */
+  linked: boolean;
+  /** The page of Epic to open, while the user signs in. */
+  invitation: { url: string; code: string; until: number } | null;
+  working: boolean;
+  problem: DownloadProblem | null;
+  /** When it last worked. */
+  lastAt: number | null;
+  /** Replays that the last time gave, or `null` when it did not work. */
+  added: number | null;
+  files: number;
+  megabytes: number;
+  /** In megabytes. The oldest files are removed above it. */
+  limit: number;
+  /** Many matches since then: the first ones will soon leave the history of the game. */
+  almostFull: boolean;
+}
+
 /** A touch of the ball: along the length of the field, across it, and the team. */
 export type Touch = [number, number, number | null];
 
@@ -303,6 +338,11 @@ export interface Inputs {
   show: { source?: string; name?: string; analysis?: Analysis; open?: boolean };
   seen: { source?: string; key: string };
   follow: null;
+  /** Only for the page of this plugin, like the next three. */
+  setDownload: { enabled?: boolean; limit?: number };
+  linkDownload: null;
+  unlinkDownload: null;
+  downloadNow: null;
 }
 
 /** The field and the nets, in the unit of the game. */

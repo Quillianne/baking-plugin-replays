@@ -9,7 +9,7 @@
 import { execFile } from "node:child_process";
 import { open, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join, win32 } from "node:path";
+import { basename, dirname, join, win32 } from "node:path";
 import { promisify } from "node:util";
 import { PREFIX_BYTES, parseHeader, type ReplayHeader } from "./header.ts";
 
@@ -87,6 +87,13 @@ export class ReplayFolders {
     const wanted = nameOf(name).toLowerCase();
     const file = (await this.#files()).find(({ path }) => nameOf(path).toLowerCase() === wanted);
     return file ? this.#read(file) : null;
+  }
+
+  /** The path of a replay, only when it is in this folder. */
+  async pathIn(folder: string, name: string): Promise<string | null> {
+    const real = await realpath(folder).catch(() => null);
+    const path = (await this.find(name))?.path;
+    return real && path && dirname(path) === real ? path : null;
   }
 
   async contents({ path }: SavedReplay): Promise<Buffer> {

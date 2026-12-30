@@ -4,7 +4,7 @@
 
 mod measure;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use boxcars::{Attribute, ParserBuilder};
 use serde_json::{Value, json};
@@ -166,8 +166,12 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut ball_track = Vec::with_capacity(network.frames.len());
     let mut car_tracks: Vec<Vec<[f32; 3]>> = Vec::new();
 
+    // Demolished cars. The game leaves them where they were, and gives a new one.
+    let mut wrecks = HashSet::new();
+
     for (at, frame) in network.frames.iter().enumerate() {
         for actor in &frame.deleted_actors {
+            wrecks.remove(&actor.0);
             places.remove(&actor.0);
             speeds.remove(&actor.0);
             tanks.remove(&actor.0);
@@ -178,6 +182,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         }
         for actor in &frame.new_actors {
             let (id, object) = (actor.actor_id.0, actor.object_id.0);
+            wrecks.remove(&id);
             places.remove(&id);
             speeds.remove(&id);
             tanks.remove(&id);
@@ -340,6 +345,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
             };
             if let Some(pair) = demolition {
                 let last = demolitions.insert(pair, at);
+                wrecks.insert(pair.1);
                 let victim = driver(pair.1);
                 if victim.is_some() && last.is_none_or(|last| at - last > SAME_DEMOLITION) {
                     events.push(json!({
@@ -350,6 +356,12 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
                     }));
                 }
             }
+        }
+
+        // Here, since one may still move in the frame of its demolition or the next.
+        for car in &wrecks {
+            places.remove(car);
+            speeds.remove(car);
         }
 
         ball_track.push(ball_state);

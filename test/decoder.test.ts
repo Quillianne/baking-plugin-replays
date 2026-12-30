@@ -24,7 +24,8 @@ test("finds what the statistics of the game count", { skip: file ? false : "set 
   const header = parseHeader(bytes);
   const measurer = new Measurer(decoder, new URL("measurer.js", dist), null);
   const measured = await measurer.measure({ name: "", savedAt: 0 }, bytes);
-  const { events, complete, presence, players } = withMeasures(analyse(header, await decode(decoder, bytes)), measured);
+  const decoded = await decode(decoder, bytes);
+  const { events, complete, presence, players } = withMeasures(analyse(header, decoded), measured);
   assert.ok(players.every(({ measures }) => measures));
   assert.ok(events.every(({ kind, tags }) => kind !== "goal" || tags));
   assert.ok(complete && presence.length === header.players.length + 3);
@@ -35,5 +36,11 @@ test("finds what the statistics of the game count", { skip: file ? false : "set 
   }
   for (const { kind, spot } of events) {
     if (kind === "goal" || kind === "save") assert.ok(spot, `no place for this ${kind}`);
+  }
+  // Gone from the field, until the game gives them a new car.
+  for (const { frame, kind, other } of decoded.events) {
+    if (kind !== "demolition" || other === undefined) continue;
+    const wreck = decoded.cars[other]?.subarray(frame * 3, (frame + 20) * 3);
+    assert.ok(wreck?.every(Number.isNaN));
   }
 });

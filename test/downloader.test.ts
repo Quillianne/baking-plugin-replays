@@ -55,6 +55,7 @@ async function bench(context: TestContext, changes: Partial<Tools> = {}) {
     placed: () => {},
     changed: () => {},
     warn: () => {},
+    pause: 0,
     ...changes,
   };
   const open = async () => {
@@ -172,6 +173,23 @@ test("looks for a new version of the game once, then waits", async (context) => 
   await downloader.look(Date.now() + 1000);
   await downloader.look(Date.now() + 100_000);
   assert.deepEqual(tried, [], "it does not insist by itself");
+});
+
+test("asks once more after a refusal, even without a newer version", async (context) => {
+  for (const latest of [KNOWN, null]) {
+    let refusals = 1;
+    let asked = 0;
+    const { linked } = await bench(context, {
+      latest: async () => latest,
+      matches: async () => {
+        asked++;
+        if (refusals-- > 0) throw new NotAccepted("Busy");
+        return [past("A")];
+      },
+    });
+    const { state } = await linked();
+    assert.deepEqual([asked, state.problem, state.added], [2, null, 1]);
+  }
 });
 
 test("renews the link, and asks to sign in again when Epic refuses", async (context) => {

@@ -66,6 +66,16 @@ that you saved in the game are never touched.
 
 This needs a version of BakingCore that keeps secrets, later than 0.2.0-beta.4.
 
+## Upload to Ballchasing
+
+Off unless you turn it on, and apart from the download: each works without the other. It
+sends each new replay of this PC to [ballchasing.com](https://ballchasing.com), never
+during a match, with the key that the site gives you. BakingCore keeps this key locked.
+
+You choose who sees them there: only you at first, those who have the link, or everyone.
+A replay holds the names of all its players. The replays from before are not sent, but a
+button on the page sends the one that you look at.
+
 ## Use it from a plugin
 
 Add `"uses": { "baking.replays": "1.2" }` to `baking.json`. All of it is in
@@ -114,6 +124,7 @@ With several bars, the page shows one at a time and the user chooses.
 | `src/matching.ts` | Finds the replay of a match |
 | `src/desk.ts` | What the page shows |
 | `src/download` | The automatic download, apart from the rest |
+| `src/upload` | The upload, apart from the rest too |
 | `src/panel`, `web` | The page |
 
 A match is known by the identifier of the game when the file has it. Otherwise the

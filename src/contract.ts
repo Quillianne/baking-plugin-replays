@@ -204,6 +204,27 @@ export interface DownloadState {
   almostFull: boolean;
 }
 
+export type UploadProblem =
+  /** The site refuses the key. */
+  | "key"
+  /** The site refuses the last replay. */
+  | "notTaken"
+  | "network"
+  | "oldApp"
+  | "noSecrets";
+
+/** The upload of the new replays of this PC to ballchasing.com, off unless the user wants it. */
+export interface UploadState {
+  enabled: boolean;
+  hasKey: boolean;
+  visibility: "private" | "unlisted" | "public";
+  /** The replay on its way. */
+  sending: string | null;
+  problem: UploadProblem | null;
+  /** The addresses of the last ones on the site, by the name of the replay. */
+  links: Record<string, string>;
+}
+
 /** A touch of the ball: along the length of the field, across it, and the team. */
 export type Touch = [number, number, number | null];
 
@@ -347,6 +368,9 @@ export interface Inputs {
   linkDownload: { code?: string };
   unlinkDownload: null;
   downloadNow: null;
+  /** Only for the page of this plugin too. An empty `key` forgets it. */
+  setUpload: { enabled?: boolean; visibility?: UploadState["visibility"]; key?: string };
+  upload: { name: string };
 }
 
 /** The field and the nets, in the unit of the game. */

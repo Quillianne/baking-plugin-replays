@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.6",
+  "version": "1.7",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -867,6 +867,57 @@
         "megabytes",
         "limit",
         "almostFull"
+      ]
+    },
+    "upload": {
+      "description": "The upload of the new replays of this PC to ballchasing.com, which is off unless the user wants it.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "hasKey": {
+          "type": "boolean"
+        },
+        "visibility": {
+          "enum": [
+            "private",
+            "unlisted",
+            "public"
+          ]
+        },
+        "sending": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The replay on its way."
+        },
+        "problem": {
+          "enum": [
+            "key",
+            "notTaken",
+            "network",
+            "oldApp",
+            "noSecrets",
+            null
+          ]
+        },
+        "links": {
+          "type": "object",
+          "description": "The addresses of the last ones on the site, by the name of the replay.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "hasKey",
+        "visibility",
+        "sending",
+        "problem",
+        "links"
       ]
     }
   },
@@ -3246,6 +3297,42 @@
     },
     "downloadNow": {
       "description": "Only for the page of this plugin. Gets the replays without waiting for the end of the game."
+    },
+    "setUpload": {
+      "description": "Only for the page of this plugin. Changes the upload. An empty `key` forgets it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "unlisted",
+              "public"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "upload": {
+      "description": "Only for the page of this plugin. Sends one replay.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
     }
   },
   "points": {

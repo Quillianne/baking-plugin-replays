@@ -83,12 +83,13 @@ export function usualSize(matches: ProgressMatch[]): number {
 
 export function prepareProgress(
   call: <Name extends keyof Inputs>(name: Name, input: Inputs[Name]) => Promise<unknown>,
-  sourceShown: () => string,
+  pcShown: () => { source: string; pc: string },
 ): void {
   const dialog = find<HTMLDialogElement>("progress");
   const sizes = find<HTMLSelectElement>("progress-size");
   const note = find("progress-note");
   let source = THIS_PC;
+  let pc = "";
   let read: Progress | null = null;
   let waiting: number | undefined;
 
@@ -138,7 +139,9 @@ export function prepareProgress(
     const answer = (await call("progress", { source })) as Answer<Progress> | undefined;
     if (!dialog.open || asked !== source) return;
     if (!answer?.value) {
-      note.textContent = words.unreachable;
+      const problem = answer?.problem;
+      const how = problem && problem !== "commands" ? ` ${text[`${problem}Text`]}` : "";
+      note.textContent = problem ? `${text[problem](pc)}.${how}` : words.unreachable;
       note.hidden = false;
       return;
     }
@@ -152,7 +155,7 @@ export function prepareProgress(
   };
 
   find("open-progress").onclick = () => {
-    source = sourceShown();
+    ({ source, pc } = pcShown());
     read = null;
     sizes.replaceChildren();
     dialog.showModal();

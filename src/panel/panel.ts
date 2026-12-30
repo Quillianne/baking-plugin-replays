@@ -721,7 +721,7 @@ baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings)
   find("start-on-me-note").textContent = settings.knowsMe ? text.startOnMeNote : text.unknownMe;
 });
 
-prepareProgress(call, () => shown?.source ?? THIS_PC);
+prepareProgress(call, () => ({ source: shown?.source ?? THIS_PC, pc: shown?.pc || text.otherPc }));
 const showDownload = followDownload(baking, call);
 const showUpload = followUpload(baking, call);
 

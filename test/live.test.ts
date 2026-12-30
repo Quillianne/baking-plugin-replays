@@ -75,6 +75,48 @@ test("goes by the time since the start when the clock stands still", () => {
   assert.equal(clockAt({}, 125), "2:05");
 });
 
+const goal = (scorer: typeof brioche | null, x: number, y: number) => ({
+  scorer, assister: null, lastTouch: scorer, speed: scorer ? 90 : 0, roundSeconds: 0, location: { x, y, z: 107 },
+});
+
+test("puts a goal where it went in, although the game first sends the place of the one before", () => {
+  const live = new Live("M");
+  live.update(state(match()));
+  const spots = () => live.analysis?.events.map(({ team, spot }) => [team, spot && [spot.net, spot.x]]);
+
+  // The place of a goal of the match before.
+  live.add(event(1000, { type: "goalScored", data: goal(brioche, -158, -5237) }));
+  assert.deepEqual(spots(), [[0, null]]);
+  assert.equal(live.add(event(2000, { type: "goalReplayed", data: goal(null, -446, 5244) }, true)), true);
+  assert.deepEqual(spots(), [[0, [1, 0.75]]]);
+
+  // The one before again, in the wrong net, then in the right one.
+  live.add(event(3000, { type: "goalScored", data: goal(bagel, -446, 5244) }));
+  live.add(event(4000, { type: "goalReplayed", data: goal(null, 446, -5252) }, true));
+  live.add(event(5000, { type: "goalScored", data: goal(bagel, 446, -5252) }));
+  assert.deepEqual(spots(), [[0, [1, 0.75]], [1, [0, 0.75]], [1, null]]);
+  live.add(event(6000, { type: "goalReplayed", data: goal(null, 0, -5269) }, true));
+
+  // Its own place at once.
+  live.add(event(7000, { type: "goalScored", data: goal(brioche, 446, 5391) }));
+  assert.deepEqual(spots()?.slice(2), [[1, [0, 0.5]], [0, [1, 0.25]]]);
+
+  // What the game shows after the end is any goal of the match.
+  live.add(event(8000, { type: "goalScored", data: goal(bagel, 446, 5391) }));
+  live.add(event(8100, { type: "matchEnded", data: { winner: 0 } }));
+  assert.equal(live.add(event(9000, { type: "goalReplayed", data: goal(null, 0, -5269) }, true)), false);
+  assert.deepEqual(spots()?.at(-1), [1, null]);
+});
+
+test("a goal without a scorer counts for the team of its true place", () => {
+  const live = new Live("M");
+  live.update(state(match()));
+  live.add(event(1000, { type: "goalScored", data: { ...goal(null, 0, -5237), speed: 40 } }));
+  assert.equal(live.analysis?.events[0]?.team, null);
+  live.add(event(2000, { type: "goalReplayed", data: goal(null, 0, 5244) }, true));
+  assert.equal(live.analysis?.events[0]?.team, 0);
+});
+
 /** A replay with a goal after 20 seconds and another after 60. */
 const analysis = (): Analysis => ({
   title: "Final", map: null, score: [2, 0], seconds: 100, framesPerSecond: 30, players: [], touches: [], presence: [], complete: true,

@@ -3,6 +3,7 @@
 import {
   FIELD,
   GRID,
+  PATH,
   type Analysis,
   type Happening,
   type Presence,
@@ -59,7 +60,7 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
     }),
     teams: decoded && teams(decoded),
     touches: [],
-    presence: decoded && isUsualField(header.map) ? presence(decoded) : [],
+    presence: decoded && isUsualField(header.map) ? presence(decoded, framesPerSecond) : [],
     complete: decoded !== null,
   };
 }
@@ -245,20 +246,29 @@ function far(from: Place, track: Float32Array, frame: number): number {
 }
 
 /** The ball, both teams, then each player. */
-function presence({ ball, cars, players, frames }: Decoded): Presence[] {
+function presence({ ball, cars, players, frames }: Decoded, framesPerSecond: number): Presence[] {
   const count = (tracks: { track: Float32Array; size: number }[]) => {
     const cells = new Array<number>(GRID.columns * GRID.rows).fill(0);
     for (const { track, size } of tracks) {
       for (let frame = 0; frame < frames; frame++) {
-        const cell = cellOf(track[frame * size] ?? NaN, track[frame * size + 1] ?? NaN);
-        if (cell !== null) cells[cell] = (cells[cell] ?? 0) + 1;
+        const x = track[frame * size] ?? NaN;
+        const y = track[frame * size + 1] ?? NaN;
+        if (Number.isNaN(x) || Number.isNaN(y)) continue;
+        const cell = cellOf(x, y);
+        cells[cell] = (cells[cell] ?? 0) + 1;
       }
     }
     return scaled(cells);
   };
+  const path = (track: Float32Array, size: number) =>
+    Array.from({ length: Math.floor((frames / framesPerSecond) * PATH.perSecond) }, (_, step) => {
+      const at = Math.round((step / PATH.perSecond) * framesPerSecond) * size;
+      const [x = NaN, y = NaN] = track.subarray(at, at + 2);
+      return Number.isNaN(x) || Number.isNaN(y) ? -1 : cellOf(x, y, PATH);
+    });
   const car = (track: Float32Array) => ({ track, size: 3 });
   return [
-    { player: "", team: null, cells: count([{ track: ball, size: 6 }]) },
+    { player: "", team: null, cells: count([{ track: ball, size: 6 }]), path: path(ball, 6) },
     ...[0, 1].map((team) => ({
       player: "",
       team,
@@ -267,17 +277,16 @@ function presence({ ball, cars, players, frames }: Decoded): Presence[] {
     // Those who only watch are in the file too.
     ...cars.flatMap((track, index) => {
       const { name = "", team = null } = players[index] ?? {};
-      return team === null ? [] : [{ player: name, team, cells: count([car(track)]) }];
+      return team === null ? [] : [{ player: name, team, cells: count([car(track)]), path: path(track, 3) }];
     }),
   ];
 }
 
 /** The field lies on its side: the net of the blue team is on the left. */
-export function cellOf(x: number, y: number): number | null {
-  if (Number.isNaN(x) || Number.isNaN(y)) return null;
-  const column = Math.floor((y / FIELD.length + 0.5) * GRID.columns);
-  const row = Math.floor((0.5 - x / FIELD.width) * GRID.rows);
-  return within(row, 0, GRID.rows - 1) * GRID.columns + within(column, 0, GRID.columns - 1);
+export function cellOf(x: number, y: number, { columns, rows } = GRID): number {
+  const column = Math.floor((y / FIELD.length + 0.5) * columns);
+  const row = Math.floor((0.5 - x / FIELD.width) * rows);
+  return within(row, 0, rows - 1) * columns + within(column, 0, columns - 1);
 }
 
 /** A few cells hold most of the time, such as those of the kick-off. */

@@ -2,16 +2,19 @@ import { connect, type GameState, type SourceInfo, type Stop } from "@bakingcore
 import {
   CONTRACT,
   GRID,
+  PATH,
   type Analysis,
   type Answer,
   type Happening,
   type Inputs,
   type Kind,
+  type Presence,
   type ReplayInfo,
   type Settings,
   type Shown,
   type TeamFigures,
 } from "../contract.ts";
+import { LEVELS, SIDES, WIDE, levels, sides, smooth, spent, type Grid } from "../heat.ts";
 import { LEAD } from "../lead.ts";
 import { moments as grouped, type Told } from "../moments.ts";
 import { clockText, create, find, option, teamColor } from "./page.ts";
@@ -75,6 +78,9 @@ function select({ event, start }: Told): void {
       player: event.player,
       team: event.team,
     });
+  } else if (shown?.kind === "replay") {
+    position = event.seconds;
+    requestMap();
   }
   showMoments();
 }
@@ -139,10 +145,35 @@ function showMoments(): void {
 }
 
 function showPosition(): void {
-  const seconds = shown?.kind === "live" ? length() : position;
-  find("done").style.width = `${Math.min((seconds ?? 0) / length(), 1) * 100}%`;
-  if (selected === null) find("moment-time").textContent = clockText(seconds ?? 0);
+  const seconds = (shown?.kind === "live" ? length() : position) ?? 0;
+  cursor.max = String(length());
+  cursor.value = String(seconds);
+  cursor.disabled = shown?.kind !== "replay";
+  cursor.style.setProperty("--done", String(Math.min(seconds / length(), 1)));
+  cursor.setAttribute("aria-valuetext", clockText(seconds));
+  if (selected === null) find("moment-time").textContent = clockText(seconds);
 }
+
+const cursor = find<HTMLInputElement>("cursor");
+cursor.setAttribute("aria-label", text.cursor);
+/** The game takes a moment to go where the user went. */
+const ARRIVES_MS = 1_500;
+let heldUntil = 0;
+const isHeld = () => heldUntil === Infinity;
+cursor.oninput = () => {
+  heldUntil = Infinity;
+  position = Number(cursor.value);
+  if (selected !== null) {
+    selected = null;
+    showMoments();
+  } else showPosition();
+  requestMap();
+};
+cursor.onchange = () => {
+  heldUntil = Date.now() + ARRIVES_MS;
+  requestMap();
+  if (shown?.inGame) void call("go", { seconds: Number(cursor.value) });
+};
 
 find("previous").onclick = () => step(-1);
 find("next").onclick = () => step(1);
@@ -164,7 +195,39 @@ for (const kind of KINDS) {
 // The map
 
 const mapOf = find<HTMLSelectElement>("map-of");
+const BOTH = "both";
 let mapChoices = "";
+/** What the map shows now. */
+let drawn = "";
+let presence: Presence[] | null = null;
+let presenceKey = "";
+
+const LAST_SECONDS = 30;
+const mapTime = find<HTMLSelectElement>("map-time");
+mapTime.append(
+  option("match", text.wholeMatch), option("until", text.untilCursor), option("last", text.lastSeconds),
+);
+mapOf.setAttribute("aria-label", text.mapOf);
+mapTime.setAttribute("aria-label", text.mapTime);
+mapTime.onchange = () => {
+  // Without the game to follow, there would be nothing before the start.
+  if (mapTime.value !== "match" && !position) {
+    position = length();
+    showPosition();
+  }
+  showMap();
+};
+
+let mapRequested = false;
+/** At most once for each picture on the screen. */
+function requestMap(): void {
+  if (mapRequested || mapTime.value === "match") return;
+  mapRequested = true;
+  requestAnimationFrame(() => {
+    mapRequested = false;
+    showMap();
+  });
+}
 
 function showMapChoices(analysis: Analysis): void {
   const live = analysis.presence.length === 0;
@@ -174,6 +237,9 @@ function showMapChoices(analysis: Analysis): void {
         String(index),
         player || (team === null ? text.ball : team === 0 ? text.blue : text.orange),
       ]);
+  if (analysis.presence.some(({ team, path }) => team !== null && path)) {
+    choices.splice(1, 0, [BOTH, text.bothTeams]);
+  }
   const next = JSON.stringify(choices);
   if (next === mapChoices) return;
   mapChoices = next;
@@ -182,31 +248,119 @@ function showMapChoices(analysis: Analysis): void {
   if (choices.some(([value]) => value === before)) mapOf.value = before;
 }
 
+/** The part of the paths that the user looks at, in steps. */
+function period(): [from: number, to: number] {
+  if (mapTime.value === "match") return [0, Infinity];
+  const to = Math.ceil((position ?? 0) * PATH.perSecond);
+  return [mapTime.value === "last" ? Math.max(to - LAST_SECONDS * PATH.perSecond, 0) : 0, to];
+}
+
+function gridOf({ player, team, cells }: Presence, all: Presence[], spread?: number): Grid {
+  const paths = all
+    .filter((other) => other.team === team && (player === "" || other.player === player))
+    .flatMap(({ path }) => (path ? [path.slice(...period())] : []));
+  if (paths.length) return smooth(spent(paths), spread);
+  // Kept before, or from a PC that is not up to date. The cells were evened out.
+  return smooth({ ...GRID, values: cells.map((cell) => (cell / 99) ** (1 / 0.65)) });
+}
+
+type Color = number[];
+
+function colorOf(name: string): Color {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16));
+}
+
+/** From the ground of the field to this color, then a little beyond. */
+function shades(name: string, count: number): Color[] {
+  const [ground, color, text] = [colorOf("--ground"), colorOf(name), colorOf("--text")];
+  const mixed = (from: Color, to: Color, part: number) =>
+    from.map((value, at) => Math.round(value + ((to[at] ?? 0) - value) * part));
+  return Array.from({ length: count }, (_, level) => {
+    const part = ((level + 1) / count) * 1.3;
+    return part <= 1 ? mixed(ground, color, part) : mixed(color, text, (part - 1) * 2);
+  });
+}
+
+/** The colors of the map, with words on both sides. */
+function scale(before: string, colors: Color[], after: string): HTMLElement {
+  const steps = create("div");
+  steps.append(
+    ...(before ? [create("span", "", before)] : []),
+    ...colors.map((color) => {
+      const step = create("i");
+      step.style.background = `rgb(${color.join(" ")})`;
+      return step;
+    }),
+    create("span", "", after),
+  );
+  return steps;
+}
+
+function drawHeat(presence: Presence[]): void {
+  const canvas = find<HTMLCanvasElement>("heat");
+  const pen = canvas.getContext("2d");
+  // Half the size while the cursor moves, to keep up with it.
+  const [width, height] = isHeld() ? [480, 328] : [960, 656];
+  canvas.width = width;
+  canvas.height = height;
+  const [blue, orange] = [0, 1].map((team) =>
+    presence.find((layer) => layer.team === team && layer.player === ""),
+  );
+  const layer = presence[Number(mapOf.value)];
+  let picture: Uint8Array;
+  let colors: Color[];
+  if (mapOf.value === BOTH && blue && orange) {
+    const [ofBlue, ofOrange, contested] = [shades("--blue", SIDES), shades("--orange", SIDES), colorOf("--contested")];
+    colors = [...ofBlue, ...ofOrange, contested];
+    picture = sides(gridOf(blue, presence, WIDE), gridOf(orange, presence, WIDE), width, height);
+    find("map-scale").replaceChildren(
+      scale("", ofBlue, text.blue),
+      scale("", ofOrange, text.orange),
+      scale("", [contested], text.contested),
+    );
+  } else if (layer) {
+    colors = shades(layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange", LEVELS);
+    picture = levels(gridOf(layer, presence), width, height);
+    find("map-scale").replaceChildren(scale(text.littleTime, colors, text.muchTime));
+  } else return;
+  const image = new ImageData(width, height);
+  for (let at = 0; at < picture.length; at++) {
+    const color = colors[(picture[at] ?? 0) - 1];
+    if (!color) continue;
+    const [red = 0, green = 0, blue = 0] = color;
+    image.data[at * 4] = red;
+    image.data[at * 4 + 1] = green;
+    image.data[at * 4 + 2] = blue;
+    image.data[at * 4 + 3] = 255;
+  }
+  pen?.putImageData(image, 0, 0);
+}
+
 function showMap(): void {
   const analysis = shown?.analysis;
   if (!analysis) return;
   const live = analysis.presence.length === 0;
   find("map-card").hidden = live && analysis.touches.length === 0 && shown?.kind === "replay";
   find("map-title").textContent = live ? text.mapLive : text.mapReplay;
-  find("map-note").textContent = live ? text.mapLiveNote : text.mapReplayNote;
   showMapChoices(analysis);
+  const known = analysis.presence.some(({ path }) => path);
+  mapTime.hidden = !known;
+  if (!known) mapTime.value = "match";
+  const both = !live && mapOf.value === BOTH;
+  find("map-note").textContent = live ? text.mapLiveNote : text.bothNote;
+  find("map-note").hidden = !live && !both;
 
-  const canvas = find<HTMLCanvasElement>("heat");
-  canvas.hidden = live;
-  const layer = analysis.presence[Number(mapOf.value)];
-  const pen = canvas.getContext("2d");
-  if (!live && layer && pen) {
-    const color = getComputedStyle(document.documentElement).getPropertyValue(
-      layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange",
-    );
-    pen.clearRect(0, 0, GRID.columns, GRID.rows);
-    pen.fillStyle = color.trim();
-    for (const [index, value] of layer.cells.entries()) {
-      if (value === 0) continue;
-      pen.globalAlpha = value / 99;
-      pen.fillRect(index % GRID.columns, Math.floor(index / GRID.columns), 1, 1);
-    }
+  find("heat").hidden = live;
+  find("map-scale").hidden = live;
+  // The page is told of every change in the game, and this takes some time to draw.
+  if (analysis.presence !== presence) {
+    presence = analysis.presence;
+    presenceKey = JSON.stringify(presence);
   }
+  const drawing = live ? "" : [mapOf.value, ...period(), colorOf("--ground"), isHeld(), presenceKey].join(" ");
+  if (drawing && drawing !== drawn) drawHeat(analysis.presence);
+  drawn = drawing;
   const dots = live
     ? analysis.touches.filter(([, , team]) => mapOf.value === "all" || String(team) === mapOf.value)
     : [];
@@ -285,7 +439,10 @@ function show(next: Shown): void {
   const { kind, source, name, analysis } = next;
   const now = `${kind === "live" ? "match" : kind} ${source} ${name}`;
   if (now !== subject || (shown?.analysis && !analysis)) selected = null;
-  if (now !== subject) position = null;
+  if (now !== subject) {
+    position = null;
+    heldUntil = 0;
+  }
   // A match that begins right after another has the same place.
   if (kind === "live" && (analysis?.events.length ?? 0) < (shown?.analysis?.events.length ?? 0)) {
     if (!analysis?.events.some(({ id }) => id === selected)) selected = null;
@@ -351,9 +508,12 @@ function follow(source: string): void {
       if (!shown?.inGame || !place) return;
       const fps = shown.analysis?.framesPerSecond;
       const seconds = place.frame !== null && fps ? place.frame / fps : place.seconds;
-      if (seconds === position) return;
+      if (seconds === position || Date.now() < heldUntil) return;
+      // Once a second is enough for the map.
+      const isNew = Math.floor(seconds ?? 0) !== Math.floor(position ?? 0);
       position = seconds;
       showPosition();
+      if (isNew) requestMap();
     },
     { source, maxRate: 10 },
   );

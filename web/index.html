@@ -45,7 +45,7 @@
           <button id="next" data-text="next"></button>
         </div>
         <div id="timeline">
-          <div id="track"><div id="done"></div></div>
+          <input id="cursor" type="range" min="0" step="0.2" />
           <div id="marks"></div>
         </div>
         <div class="row small">
@@ -58,10 +58,13 @@
         <section id="map-card" class="card wide">
           <div class="row">
             <h2 id="map-title"></h2>
-            <select id="map-of"></select>
+            <div id="map-choices">
+              <select id="map-of"></select>
+              <select id="map-time"></select>
+            </div>
           </div>
           <div id="field" role="img">
-            <canvas id="heat" width="40" height="27"></canvas>
+            <canvas id="heat" width="960" height="656"></canvas>
             <svg viewBox="0 0 120 82" aria-hidden="true">
               <g id="touches"></g>
               <path
@@ -69,6 +72,8 @@
               />
               <circle cx="60" cy="41" r="9" />
             </svg>
+          </div>
+          <div id="map-scale" class="soft small">
           </div>
           <p id="map-note" class="soft small"></p>
         </section>

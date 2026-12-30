@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { EventKind, GameState, Match } from "@bakingcore/sdk";
 import type { Analysis, Answer } from "../src/contract.ts";
+import { clockAt } from "../src/clock.ts";
 import { Desk } from "../src/desk.ts";
 import { keysOf, press } from "../src/keys.ts";
 import { Live } from "../src/live.ts";
@@ -48,6 +49,30 @@ test("tells a match while it takes place", () => {
   );
   assert.deepEqual(analysis?.events[0]?.spot, { net: 1, x: 0.25, y: 0.499, expected: false });
   assert.deepEqual(analysis?.touches, [[0.9, 0.446, 1]]);
+});
+
+test("keeps the clock of the match, overtime included", () => {
+  const live = new Live("M");
+  live.update(state(match({ clock: { seconds: 1, overtime: false } })));
+  live.add(event(0, { type: "roundStarted" }));
+  live.add(event(500, stat("Shot", brioche)));
+  live.add(event(1_000, clock(0)));
+  // The ball is still in the air.
+  live.add(event(3_500, stat("Shot", brioche)));
+  live.add(event(5_000, { type: "clockChanged", data: { seconds: 0, overtime: true } }));
+  live.add(event(9_000, { type: "clockChanged", data: { seconds: 1, overtime: true } }));
+  live.add(event(9_200, stat("Shot", brioche)));
+  const { analysis } = live;
+  assert.ok(analysis);
+  assert.deepEqual(analysis.events.map(({ seconds }) => clockAt(analysis, seconds)), ["0:01", "0:00", "+0:01"]);
+});
+
+test("goes by the time since the start when the clock stands still", () => {
+  const live = new Live("M");
+  live.update(state(match({ clock: { seconds: 0, overtime: false } })));
+  live.add(event(0, { type: "roundStarted" }));
+  assert.equal(live.analysis?.clock, undefined);
+  assert.equal(clockAt({}, 125), "2:05");
 });
 
 const goal = (scorer: typeof brioche | null, x: number, y: number) => ({

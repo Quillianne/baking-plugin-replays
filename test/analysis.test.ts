@@ -24,7 +24,7 @@ function decoded(events: Decoded["events"], at: (frame: number) => number[] | nu
   for (let frame = 0; frame < FRAMES; frame++) ball.set(at(frame) ?? [], frame * 6);
   const cars = players.map(() => new Float32Array(FRAMES * 3).fill(NaN));
   return {
-    frames: FRAMES, players, events, ball, cars,
+    frames: FRAMES, players, events, ball, cars, clock: [],
     playSeconds: 100, play: [], possession: [60, 20], territory: [0, 0],
   };
 }
@@ -48,6 +48,13 @@ test("tells a goal with its pass, its shot and its place", () => {
   assert.ok(Math.abs((goal?.spot?.x ?? 0) - 0.25) < 0.01);
   assert.ok(Math.abs((goal?.spot?.y ?? 0) - 0.5) < 0.01);
   assert.equal(goal?.spot?.expected, false);
+});
+
+test("tells the clock of the match, unless it stands still", () => {
+  const whole = decoded([], () => null);
+  const clock: Decoded["clock"] = [[0, 300, false], [60, 299, false], [90, 0, true]];
+  assert.deepEqual(analyse(header, { ...whole, clock }).clock, [[0, 300, false], [2, 299, false], [3, 0, true]]);
+  assert.equal(analyse(header, { ...whole, clock: [[0, 300, false]] }).clock, undefined);
 });
 
 test("a save shows where the ball was going, and takes the shot", () => {

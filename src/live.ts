@@ -1,7 +1,7 @@
 /** Tells a match while it takes place, from what the game says. */
 
 import type { GameEvent, GameState, Match, PlayerRef } from "@bakingcore/sdk";
-import type { Analysis, Figures, Happening, Touch } from "./contract.ts";
+import type { Analysis, Figures, Happening, Tick, Touch } from "./contract.ts";
 import { FIELD } from "./contract.ts";
 import { Counter } from "./figures.ts";
 import { plain } from "./moments.ts";
@@ -28,6 +28,7 @@ export class Live {
   #seconds = 0;
   #overtime = false;
   #tickedAt: number | null = null;
+  #clock: Tick[] = [];
   #events: Happening[] = [];
   #touches: Touch[] = [];
   #lastTouch = new Map<number, { at: number; place: Place }>();
@@ -54,6 +55,8 @@ export class Live {
       score: [score(0), score(1)],
       seconds: this.#started ? this.#seconds : null,
       framesPerSecond: null,
+      // Without a time limit, it may stay at zero.
+      ...(this.#clock.some(([, shown]) => shown > 0) && { clock: [...this.#clock] }),
       events: [...this.#events],
       moments: plain(this.#events),
       players: match.players.map(({ id, shortcut, name, team, stats }) => ({
@@ -81,7 +84,10 @@ export class Live {
   update({ match }: GameState, now = Date.now()): void {
     if (match?.key !== this.key) return;
     // Joined during overtime.
-    if (!this.#started) this.#overtime = match.clock.overtime;
+    if (!this.#started) {
+      this.#overtime = match.clock.overtime;
+      this.#clock = [[0, match.clock.seconds, this.#overtime]];
+    }
     this.#match = match;
     this.#counter.update(match, now);
   }
@@ -103,9 +109,10 @@ export class Live {
         return true;
       case "clockChanged":
         this.#started = true;
-        // The change to overtime sets the clock back, and no time went by.
-        if (event.data.overtime === this.#overtime) this.#seconds++;
+        // The change to overtime too: the ball was still in play once the clock was at zero.
+        this.#seconds++;
         this.#overtime = event.data.overtime;
+        if (this.#clock.length < MOST) this.#clock.push([this.#seconds, event.data.seconds, this.#overtime]);
         this.#tickedAt = at;
         return true;
       case "ballHit": {

@@ -16,6 +16,8 @@ export interface Decoded {
   frames: number;
   players: DecodedPlayer[];
   events: { frame: number; kind: string; player: number | null; other?: number }[];
+  /** The clock of the match when it changes: the frame, its seconds, and whether this is overtime. */
+  clock: [number, number, boolean][];
   /** In seconds, while the ball was in play. For each team when there are two. */
   playSeconds: number;
   /** The frames of each of these times: the first one, then the one after the last. */

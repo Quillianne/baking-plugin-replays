@@ -90,6 +90,11 @@
               ],
               "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
             },
+            "clock": {
+              "type": "array",
+              "description": "The clock of the match each time that it changes: when that is, in the seconds used here, the seconds that it shows, and whether this is overtime, when it goes up from zero. To write a time as the players saw it, take the last one before it. Missing when the match has no time limit, and from what was kept before.",
+              "items": { "type": "array" }
+            },
             "events": {
               "type": "array",
               "items": {

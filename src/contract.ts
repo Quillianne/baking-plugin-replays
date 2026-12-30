@@ -287,6 +287,29 @@ export interface ReplayInfo {
   score: [number, number] | null;
 }
 
+/** The last matches of the user, from the replays of a PC. */
+export interface Progress {
+  /** The user is known once they have played with this plugin on that PC. */
+  knowsMe: boolean;
+  /** Some `measures` are still being worked out: ask again. */
+  measuring: boolean;
+  /** The most recent first. */
+  matches: ProgressMatch[];
+}
+
+export interface ProgressMatch {
+  /** Of the replay. */
+  name: string;
+  title: string | null;
+  playedAt: number;
+  /** Players in the larger team. */
+  size: number;
+  /** Of the team of the user, then of the other one. */
+  score: [number, number];
+  /** The user. */
+  player: Result;
+}
+
 /** What is known of a match, to find its replay. */
 export interface Clues {
   /** Tells this match from the others. */
@@ -353,6 +376,7 @@ export interface Inputs {
   list: { source?: string };
   read: { source?: string; name: string; quick?: boolean };
   find: { source?: string; match: Clues };
+  progress: { source?: string } | null;
   answer: { key: string; name: string; yes: boolean };
   propose: { source: string };
   open: { source?: string; name: string; evenPlaying?: boolean };

@@ -1,8 +1,9 @@
 /** Tells a match while it takes place, from what the game says. */
 
 import type { GameEvent, GameState, Match, PlayerRef } from "@bakingcore/sdk";
-import type { Analysis, Happening, Touch } from "./contract.ts";
+import type { Analysis, Figures, Happening, Touch } from "./contract.ts";
 import { FIELD } from "./contract.ts";
+import { Counter } from "./figures.ts";
 import { netOf, ownNet, spot, type Place } from "./nets.ts";
 
 /** A save is told a little after the touch that made it. */
@@ -32,6 +33,7 @@ export class Live {
   /** Shots that led to nothing yet. */
   #shots: Action[] = [];
   #nextId = 0;
+  readonly #counter = new Counter();
 
   constructor(key: string) {
     this.key = key;
@@ -48,7 +50,7 @@ export class Live {
       seconds: this.#started ? this.#seconds : null,
       framesPerSecond: null,
       events: [...this.#events],
-      players: match.players.map(({ id, name, team, stats }) => ({
+      players: match.players.map(({ id, shortcut, name, team, stats }) => ({
         name,
         team,
         bot: /\|0*(\||$)/.test(id),
@@ -57,18 +59,25 @@ export class Live {
         assists: stats.assists,
         saves: stats.saves,
         shots: stats.shots,
+        ...this.#counter.of(shortcut),
       })),
+      teams: this.#counter.teams,
       touches: [...this.#touches],
       presence: [],
       complete: !match.joinedInProgress,
     };
   }
 
-  update({ match }: GameState): void {
+  get figures(): Figures | null {
+    return this.#match && this.#counter.figures(this.#match);
+  }
+
+  update({ match }: GameState, now = Date.now()): void {
     if (match?.key !== this.key) return;
     // Joined during overtime.
     if (!this.#started) this.#overtime = match.clock.overtime;
     this.#match = match;
+    this.#counter.update(match, now);
   }
 
   /** Says whether there is something new to show. */
@@ -76,6 +85,9 @@ export class Live {
     if (event.matchKey !== this.key || event.inReplay) return false;
     const { at } = event;
     switch (event.type) {
+      case "countdownStarted":
+        this.#counter.kickOff();
+        return false;
       case "roundStarted":
         this.#started = true;
         this.#tickedAt = at;
@@ -89,6 +101,7 @@ export class Live {
         return true;
       case "ballHit": {
         const { players, location } = event.data;
+        this.#counter.touch(location.y);
         for (const player of players) {
           this.#lastTouch.set(player.shortcut, { at, place: location });
         }

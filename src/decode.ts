@@ -1,9 +1,23 @@
 /** Runs the decoder of `decoder/`, which reads the whole file. */
 
+export interface DecodedPlayer {
+  name: string;
+  team: number | null;
+  /** Points of the gauge that were used. */
+  boost: number;
+  /** In play with a car, and the sum of its speeds over them. */
+  seconds: number;
+  speeds: number;
+}
+
 export interface Decoded {
   frames: number;
-  players: { name: string; team: number | null }[];
+  players: DecodedPlayer[];
   events: { frame: number; kind: string; player: number | null; other?: number }[];
+  /** In seconds, while the ball was in play. For each team when there are two. */
+  playSeconds: number;
+  possession: [number, number];
+  territory: [number, number];
   /** Six numbers for each frame: the place of the ball, then its speed. */
   ball: Float32Array;
   /** For each player, three numbers for each frame. Not a number when they have no car. */

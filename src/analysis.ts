@@ -8,8 +8,10 @@ import {
   type Presence,
   type Result,
   type Spot,
+  type TeamFigures,
 } from "./contract.ts";
 import type { Decoded } from "./decode.ts";
+import { shares, tenth, together } from "./figures.ts";
 import type { ReplayHeader } from "./header.ts";
 import { aim, fromFrame, netOf, ownNet, spot, within, type Place } from "./nets.ts";
 
@@ -43,11 +45,31 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
       ...event,
       seconds: Math.round((frame / framesPerSecond) * 100) / 100,
     })),
-    players: header.players.map(({ account: _, ...player }): Result => player),
+    players: header.players.map(({ account: _, ...player }): Result => {
+      const drive = decoded?.players.find(({ name }) => name === player.name);
+      const known = drive && drive.seconds > 0;
+      return {
+        ...player,
+        boost: known ? tenth(drive.boost) : null,
+        speed: known ? tenth(drive.speeds / drive.seconds) : null,
+      };
+    }),
+    teams: decoded && teams(decoded),
     touches: [],
     presence: decoded && isUsualField(header.map) ? presence(decoded) : [],
     complete: decoded !== null,
   };
+}
+
+function teams({ players, ...decoded }: Decoded): [TeamFigures, TeamFigures] {
+  const possession = shares(decoded.possession);
+  const territory = shares(decoded.territory);
+  const team = (number: 0 | 1): TeamFigures => ({
+    ...together(players.filter((player) => player.team === number)),
+    possession: possession?.[number] ?? null,
+    territory: territory?.[number] ?? null,
+  });
+  return [team(0), team(1)];
 }
 
 /** The maps for Hoops, Dropshot and the like have another shape. */
@@ -239,11 +261,11 @@ function presence({ ball, cars, players, frames }: Decoded): Presence[] {
       team,
       cells: count(cars.filter((_, index) => players[index]?.team === team).map(car)),
     })),
-    ...cars.map((track, index) => ({
-      player: players[index]?.name ?? "",
-      team: players[index]?.team ?? null,
-      cells: count([car(track)]),
-    })),
+    // Those who only watch are in the file too.
+    ...cars.flatMap((track, index) => {
+      const { name = "", team = null } = players[index] ?? {};
+      return team === null ? [] : [{ player: name, team, cells: count([car(track)]) }];
+    }),
   ];
 }
 

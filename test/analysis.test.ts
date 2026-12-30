@@ -11,9 +11,10 @@ const header: ReplayHeader = {
   score: [1, 0], frames: FRAMES, framesPerSecond: 30, goals: [], highlights: [], players: [],
 };
 const players = [
-  { name: "Brioche", team: 0 },
-  { name: "Éclair", team: 0 },
-  { name: "Bagel", team: 1 },
+  { name: "Brioche", team: 0, boost: 300, seconds: 100, speeds: 6_000 },
+  { name: "Éclair", team: 0, boost: 100.04, seconds: 50, speeds: 1_500 },
+  { name: "Bagel", team: 1, boost: 250, seconds: 100, speeds: 5_000 },
+  { name: "Spectator", team: null, boost: 0, seconds: 0, speeds: 0 },
 ];
 
 /** A ball that follows `at` during these frames. */
@@ -21,7 +22,10 @@ function decoded(events: Decoded["events"], at: (frame: number) => number[] | nu
   const ball = new Float32Array(FRAMES * 6).fill(NaN);
   for (let frame = 0; frame < FRAMES; frame++) ball.set(at(frame) ?? [], frame * 6);
   const cars = players.map(() => new Float32Array(FRAMES * 3).fill(NaN));
-  return { frames: FRAMES, players, events, ball, cars };
+  return {
+    frames: FRAMES, players, events, ball, cars,
+    playSeconds: 100, possession: [60, 20], territory: [0, 0],
+  };
 }
 
 test("tells a goal with its pass, its shot and its place", () => {
@@ -99,4 +103,16 @@ test("each net has its own left", () => {
 test("a ball that goes wide has no place in the net", () => {
   assert.equal(aim({ x: 3000, y: 0, z: 93 }, { x: 0, y: 2000, z: 0 }, 1), null);
   assert.equal(aim({ x: 0, y: 0, z: 93 }, { x: 0, y: -2000, z: 0 }, 1), null);
+});
+
+test("compares the teams, and leaves out what is not known", () => {
+  const result = { bot: false, account: null, score: 0, goals: 0, assists: 0, saves: 0, shots: 0 };
+  const known = { ...header, players: [{ ...result, name: "Éclair", team: 0 }, { ...result, name: "Late", team: 1 }] };
+  const { teams, players: results } = analyse(known, decoded([], () => null));
+  assert.deepEqual(teams, [
+    { boost: 400, speed: 50, possession: 0.75, territory: null },
+    { boost: 250, speed: 50, possession: 0.25, territory: null },
+  ]);
+  assert.deepEqual(results.map(({ boost, speed }) => [boost, speed]), [[100, 30], [null, null]]);
+  assert.equal(analyse(known, null).teams, null);
 });

@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.0",
+  "version": "1.1",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -209,6 +209,20 @@
                   },
                   "shots": {
                     "type": "integer"
+                  },
+                  "boost": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Used by this player, as in `figures`. Missing from what was kept before."
+                  },
+                  "speed": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "On average, as in `figures`."
                   }
                 },
                 "required": [
@@ -222,6 +236,55 @@
                   "shots"
                 ]
               }
+            },
+            "teams": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "description": "To compare them, blue then orange. Missing from what was kept before.",
+              "items": {
+                "type": "object",
+                "description": "Unknown values are null.",
+                "properties": {
+                  "boost": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Points of the gauge that were used: 100 is a full tank."
+                  },
+                  "speed": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "On average, in km/h, while the ball was in play."
+                  },
+                  "possession": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "From 0 to 1, going by the last team that touched the ball."
+                  },
+                  "territory": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "From 0 to 1, the part of the time when the ball was in the half of the other team. Without a replay, the ball is taken to stay where it was last touched."
+                  }
+                },
+                "required": [
+                  "boost",
+                  "speed",
+                  "possession",
+                  "territory"
+                ]
+              },
+              "minItems": 2,
+              "maxItems": 2
             },
             "touches": {
               "type": "array",
@@ -288,6 +351,144 @@
     "keys": {
       "description": "How the keys of this plugin look on a Stream Deck, by name. The contract `baking.stream-deck` explains it.",
       "type": "object"
+    },
+    "figures": {
+      "description": "To compare the teams in the match of the game, once per second. The last one stays after the end, until the next match. Null before the first match, and while a replay is open.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Of the match, in the state of the game."
+        },
+        "seconds": {
+          "type": "number",
+          "description": "In play, over which all this was measured."
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "The match was seen from its start."
+        },
+        "players": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "shortcut": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "team": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "boost": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Null when the game hides it: a user who plays does not see those of the other team."
+              },
+              "speed": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "On average, in km/h."
+              }
+            },
+            "required": [
+              "shortcut",
+              "name",
+              "team",
+              "boost",
+              "speed"
+            ]
+          }
+        },
+        "teams": {
+          "type": "array",
+          "description": "Blue, then orange.",
+          "items": {
+            "type": "object",
+            "description": "Unknown values are null.",
+            "properties": {
+              "boost": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Points of the gauge that were used: 100 is a full tank."
+              },
+              "speed": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "On average, in km/h, while the ball was in play."
+              },
+              "possession": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "From 0 to 1, going by the last team that touched the ball."
+              },
+              "territory": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "From 0 to 1, the part of the time when the ball was in the half of the other team. Without a replay, the ball is taken to stay where it was last touched."
+              }
+            },
+            "required": [
+              "boost",
+              "speed",
+              "possession",
+              "territory"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "key",
+        "seconds",
+        "complete",
+        "players",
+        "teams"
+      ]
+    },
+    "settings": {
+      "description": "What the camera does in a replay.",
+      "type": "object",
+      "properties": {
+        "startOnMe": {
+          "type": "boolean",
+          "description": "A replay that opens starts on the camera of the user, when they are in it."
+        },
+        "viewOfMoment": {
+          "type": "boolean",
+          "description": "Going to a moment also goes to the view of the player who made it."
+        },
+        "knowsMe": {
+          "type": "boolean",
+          "description": "The user played at least once since this plugin is there, so it can find them."
+        }
+      },
+      "required": [
+        "startOnMe",
+        "viewOfMoment",
+        "knowsMe"
+      ]
     }
   },
   "functions": {
@@ -548,6 +749,20 @@
                     },
                     "shots": {
                       "type": "integer"
+                    },
+                    "boost": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "Used by this player, as in `figures`. Missing from what was kept before."
+                    },
+                    "speed": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "On average, as in `figures`."
                     }
                   },
                   "required": [
@@ -561,6 +776,55 @@
                     "shots"
                   ]
                 }
+              },
+              "teams": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "description": "To compare them, blue then orange. Missing from what was kept before.",
+                "items": {
+                  "type": "object",
+                  "description": "Unknown values are null.",
+                  "properties": {
+                    "boost": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "Points of the gauge that were used: 100 is a full tank."
+                    },
+                    "speed": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "On average, in km/h, while the ball was in play."
+                    },
+                    "possession": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "From 0 to 1, going by the last team that touched the ball."
+                    },
+                    "territory": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "From 0 to 1, the part of the time when the ball was in the half of the other team. Without a replay, the ball is taken to stay where it was last touched."
+                    }
+                  },
+                  "required": [
+                    "boost",
+                    "speed",
+                    "possession",
+                    "territory"
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 2
               },
               "touches": {
                 "type": "array",
@@ -861,7 +1125,7 @@
       }
     },
     "open": {
-      "description": "Opens a replay in the game. This leaves the match under way, so nothing is done while the user plays, unless `evenPlaying`.",
+      "description": "Opens a replay in the game. This leaves the match under way, so nothing is done while the user plays, unless `evenPlaying`. The camera then goes to the user, if they are in it and want that.",
       "input": {
         "type": "object",
         "properties": {
@@ -1076,6 +1340,20 @@
                     },
                     "shots": {
                       "type": "integer"
+                    },
+                    "boost": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "Used by this player, as in `figures`. Missing from what was kept before."
+                    },
+                    "speed": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "On average, as in `figures`."
                     }
                   },
                   "required": [
@@ -1089,6 +1367,55 @@
                     "shots"
                   ]
                 }
+              },
+              "teams": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "description": "To compare them, blue then orange. Missing from what was kept before.",
+                "items": {
+                  "type": "object",
+                  "description": "Unknown values are null.",
+                  "properties": {
+                    "boost": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "Points of the gauge that were used: 100 is a full tank."
+                    },
+                    "speed": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "On average, in km/h, while the ball was in play."
+                    },
+                    "possession": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "From 0 to 1, going by the last team that touched the ball."
+                    },
+                    "territory": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "From 0 to 1, the part of the time when the ball was in the half of the other team. Without a replay, the ball is taken to stay where it was last touched."
+                    }
+                  },
+                  "required": [
+                    "boost",
+                    "speed",
+                    "possession",
+                    "territory"
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 2
               },
               "touches": {
                 "type": "array",
@@ -1320,6 +1647,20 @@
                 },
                 "shots": {
                   "type": "integer"
+                },
+                "boost": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Used by this player, as in `figures`. Missing from what was kept before."
+                },
+                "speed": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "On average, as in `figures`."
                 }
               },
               "required": [
@@ -1333,6 +1674,55 @@
                 "shots"
               ]
             }
+          },
+          "teams": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "To compare them, blue then orange. Missing from what was kept before.",
+            "items": {
+              "type": "object",
+              "description": "Unknown values are null.",
+              "properties": {
+                "boost": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Points of the gauge that were used: 100 is a full tank."
+                },
+                "speed": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "On average, in km/h, while the ball was in play."
+                },
+                "possession": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "From 0 to 1, going by the last team that touched the ball."
+                },
+                "territory": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "From 0 to 1, the part of the time when the ball was in the half of the other team. Without a replay, the ball is taken to stay where it was last touched."
+                }
+              },
+              "required": [
+                "boost",
+                "speed",
+                "possession",
+                "territory"
+              ]
+            },
+            "minItems": 2,
+            "maxItems": 2
           },
           "touches": {
             "type": "array",
@@ -1387,12 +1777,29 @@
       "description": "The Analysis page goes back to what the game shows."
     },
     "go": {
-      "description": "Moves the game in the replay that the page shows, if it is open there.",
+      "description": "Moves the game in the replay that the page shows, or in the one open in the game of `source`. For a moment, `player` and `team` say who made it: the camera goes to them if the user wants that.",
       "input": {
         "type": "object",
         "properties": {
           "seconds": {
             "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "description": "The PC of the game, as given by BakingCore."
+          },
+          "player": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Their name."
+          },
+          "team": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1548,6 +1955,22 @@
           "match",
           "answers"
         ]
+      }
+    },
+    "configure": {
+      "description": "Changes some settings.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "startOnMe": {
+            "type": "boolean",
+            "description": "A replay that opens starts on the camera of the user, when they are in it."
+          },
+          "viewOfMoment": {
+            "type": "boolean",
+            "description": "Going to a moment also goes to the view of the player who made it."
+          }
+        }
       }
     }
   },

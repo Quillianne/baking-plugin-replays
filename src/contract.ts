@@ -41,6 +41,47 @@ export interface Result {
   assists: number;
   saves: number;
   shots: number;
+  /** What `Figures` says of them. Missing from what was kept before. */
+  boost?: number | null;
+  speed?: number | null;
+}
+
+/** Unknown values are `null`. */
+export interface TeamFigures {
+  /** Points of the gauge that were used: 100 is a full tank. */
+  boost: number | null;
+  /** On average, in km/h, while the ball was in play. */
+  speed: number | null;
+  /** From 0 to 1, going by the last team that touched the ball. */
+  possession: number | null;
+  /** The part of the time when the ball was in the half of the other team. */
+  territory: number | null;
+}
+
+/** The match of the game so far, to compare the teams. */
+export interface Figures {
+  /** Of the match, in the state of the game. */
+  key: string;
+  /** In play, over which all this was measured. */
+  seconds: number;
+  /** The match was seen from its start. */
+  complete: boolean;
+  players: {
+    shortcut: number;
+    name: string;
+    team: number | null;
+    boost: number | null;
+    speed: number | null;
+  }[];
+  /** Blue, then orange. */
+  teams: [TeamFigures, TeamFigures];
+}
+
+export interface Settings {
+  /** A replay that opens starts on the camera of the user, when they are in it. */
+  startOnMe: boolean;
+  /** Going to a moment also goes to the view of the player who made it. */
+  viewOfMoment: boolean;
 }
 
 /** A touch of the ball: along the length of the field, across it, and the team. */
@@ -66,6 +107,8 @@ export interface Analysis {
   framesPerSecond: number | null;
   events: Happening[];
   players: Result[];
+  /** Blue, then orange. Missing from what was kept before. */
+  teams?: [TeamFigures, TeamFigures] | null;
   /** Empty for a replay, which has the presence instead. */
   touches: Touch[];
   presence: Presence[];
@@ -151,7 +194,8 @@ export interface Inputs {
   answer: { key: string; name: string; yes: boolean };
   propose: { source: string };
   open: { source?: string; name: string; evenPlaying?: boolean };
-  go: { seconds: number };
+  go: { seconds: number; source?: string; player?: string | null; team?: number | null };
+  configure: Partial<Settings>;
   pressKey: { key: string };
   show: { source?: string; name?: string; analysis?: Analysis; open?: boolean };
   seen: { source?: string; key: string };

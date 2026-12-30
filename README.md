@@ -6,6 +6,10 @@ replay of each match of Rocket League, and shows how it was played.
 - **Analysis page**: a timeline of the goals, saves, shots and crossbars, a map of
   the field, and both goals from the front with where each ball went in, or was going
   in when someone stopped it. For a replay, or live with less detail.
+- **Teams compared**: boost used, average speed, possession and time spent in the
+  other half, for a replay or live.
+- **Camera**: a replay starts on you when you are in it, even if you open it from the
+  menus of the game. A setting also goes to the player of each moment.
 - **For other plugins**: which replay goes with a match, and what happens in it.
 - **From another PC**: the replays stay on the PC of the game. With this plugin on
   both, and once its user accepts, the page works from anywhere.
@@ -18,6 +22,8 @@ The game only keeps the replays that the player saves.
 | --- | --- | --- |
 | Map | Where the ball was touched | Where the ball and each player were, all along |
 | Saves | Where the ball was touched | Where the ball was going in, worked out from its speed |
+| Boost and speed | Hidden by the game for the other team while you play | Of everyone |
+| Possession | An estimate, from the touches | The last team that touched the ball |
 | Move in time | The game does not allow it | A click also moves the game |
 
 An update of the game can prevent the full reading of its new replays for a while.
@@ -25,7 +31,7 @@ Goals, score and statistics are at the start of the file, and still show.
 
 ## Use it from a plugin
 
-Add `"uses": { "baking.replays": "1.0" }` to `baking.json`. All of it is in
+Add `"uses": { "baking.replays": "1.1" }` to `baking.json`. All of it is in
 [`contracts/replays.json`](contracts/replays.json).
 
 ```js
@@ -35,6 +41,10 @@ const { value, problem } = await baking.call("baking.replays@1/read", { source, 
 `source` is the PC of the game. `problem` says why its replays cannot be read, such as
 `refused`: call `propose` then, and try again from time to time. Your plugin has
 nothing else to do for other PCs.
+
+The data `baking.replays@1/figures` compares the teams during the match of the game.
+What is not known is `null`. To move in a replay, call `go` with the `player` and the
+`team` of the moment: the camera follows the settings of the user.
 
 To put a bar at the top of the Analysis page, add an entry to
 `baking.replays@1/toolbars`, with a module like this one:
@@ -59,6 +69,8 @@ With several bars, the page shows one at a time and the user chooses.
 | `src/folders.ts` | Finds the files, by name only |
 | `src/analysis.ts` | Tells the match from what the decoder found |
 | `src/live.ts` | Tells it from the events of the game |
+| `src/figures.ts` | Boost, speed and possession, live |
+| `src/camera.ts` | Whom the camera of a replay goes to |
 | `src/matching.ts` | Finds the replay of a match |
 | `src/desk.ts` | What the page shows |
 | `src/panel`, `web` | The page |

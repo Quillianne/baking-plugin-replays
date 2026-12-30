@@ -8,6 +8,7 @@ import { nameOf } from "./folders.ts";
 import { THIS_PC, type Analysis, type Answer, type Figures, type Happening, type Inputs, type Problem, type Shown } from "./contract.ts";
 import { LEAD } from "./lead.ts";
 import { Live } from "./live.ts";
+import { moments } from "./moments.ts";
 
 /** The state takes a moment to show the effect of a command. */
 const COMMAND_DELAY = 1_000;
@@ -237,17 +238,19 @@ export class Desk {
     this.#outside.moved(playing.source, player, team);
   }
 
-  /** The moment before or after where the game is. */
+  /** The moment before or after where the game is, by its main event and its start. */
   neighbour(step: 1 | -1): Happening | null {
     const playing = this.#playing();
     const position = playing && this.#position(playing.analysis, playing.game);
     if (!playing || position === null) return null;
-    const moments = playing.analysis.events.filter(({ kind }) => kind !== "demolition");
-    const start = (event: Happening) => Math.max(event.seconds - LEAD, 0);
-    return step === 1
-      ? (moments.find((event) => start(event) > position + 0.5) ?? null)
-      : // A little time is left to go back twice.
-        (moments.findLast((event) => start(event) < position - 2) ?? null);
+    const all = moments(playing.analysis.events.filter(({ kind }) => kind !== "demolition"));
+    const begins = ({ start }: { start: number }) => Math.max(start - LEAD, 0);
+    const found =
+      step === 1
+        ? all.find((moment) => begins(moment) > position + 0.5)
+        : // A little time is left to go back twice.
+          all.findLast((moment) => begins(moment) < position - 2);
+    return found ? { ...found.event, seconds: found.start } : null;
   }
 
   #position({ framesPerSecond }: Analysis, { state }: Game): number | null {

@@ -134,6 +134,25 @@ test("the keys go to the moments around", async () => {
   assert.deepEqual(camera, [["opened", "local"], ["moved", "local", "Brioche", 0]]);
 });
 
+test("the keys go to an attack once, from its first event", async () => {
+  const value = analysis();
+  const [goal, last] = value.events;
+  assert.ok(goal && last);
+  value.events = [
+    { ...goal, id: 0, kind: "crossbar", player: "Éclair", seconds: 19 }, { ...goal, id: 1 }, { ...last, id: 2 },
+  ];
+  const { desk: one, sent, camera } = desk(() => ({ value, problem: null }));
+  one.update(replay(0), "local");
+  await settle();
+  assert.deepEqual(keysOf(one).next.subtitle, { en: "Goal", fr: "But" });
+  await press(one, "next");
+  assert.deepEqual(sent, [["local", { Command: "SeekReplay", Data: { Frame: 14 * 30 } }]]);
+  assert.deepEqual(camera.at(-1), ["moved", "local", "Brioche", 0]);
+  one.update(replay(14 * 30), "local");
+  await press(one, "next");
+  assert.deepEqual(sent.at(-1), ["local", { Command: "SeekReplay", Data: { Frame: 55 * 30 } }]);
+});
+
 test("goes to a moment of the replay in the game while the page shows another", async () => {
   const { desk: one, sent, camera } = desk();
   // It was open before the plugin started, which leaves the camera alone.

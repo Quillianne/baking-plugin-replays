@@ -178,7 +178,7 @@ export function showCard(
   players: Player[],
 ): void {
   name.textContent = nameOf(player);
-  name.style.color = teamColor(player.team);
+  name.style.setProperty("--team", teamColor(player.team));
   update(counts, [player], () =>
     COUNTS.map((column) => {
       const count = create("span");

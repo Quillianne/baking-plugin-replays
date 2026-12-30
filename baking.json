@@ -1,0 +1,33 @@
+{
+  "id": "baking.replays",
+  "name": "Replays",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "Finds the replay of each match, and shows how it was played.",
+  "author": "Quillianne",
+  "license": "GPL-3.0-or-later",
+  "access": {
+    "files": "Reads the replays saved by the game on this PC, to list them and to show what happens in them. It never changes them. Another PC only sees them if you allow it.",
+    "programs": "On Windows, asks `reg` where your documents are, since the game saves its replays there."
+  },
+  "logic": { "node": "dist/main.js" },
+  "web": "dist/web",
+  "pages": {
+    "analysis": { "kind": "panel", "title": { "en": "Analysis", "fr": "Analyse" }, "file": "index.html" }
+  },
+  "provides": ["contracts/replays.json"],
+  "extends": [
+    {
+      "point": "baking.stream-deck@1/keys",
+      "entry": {
+        "group": { "en": "Moments of the replay", "fr": "Moments du replay" },
+        "state": "baking.replays@1/keys",
+        "press": "baking.replays@1/pressKey",
+        "keys": [
+          { "id": "previous", "title": { "en": "Previous moment", "fr": "Moment précédent" } },
+          { "id": "next", "title": { "en": "Next moment", "fr": "Moment suivant" } }
+        ]
+      }
+    }
+  ]
+}

@@ -32,3 +32,13 @@ export function clockText(seconds: number): string {
 export function teamColor(team: number | null): string {
   return team === 0 ? "var(--blue)" : team === 1 ? "var(--orange)" : "var(--soft)";
 }
+
+const drawn = new WeakMap<Element, string>();
+
+/** Fills an element again only when this changed, which keeps the focus and the scrolling. */
+export function update(element: Element, from: unknown, build: () => (Node | string)[]): void {
+  const key = JSON.stringify(from);
+  if (drawn.get(element) === key) return;
+  drawn.set(element, key);
+  element.replaceChildren(...build());
+}

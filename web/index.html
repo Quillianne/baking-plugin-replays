@@ -36,25 +36,90 @@
     </section>
 
     <main id="content" hidden>
-      <section class="card" aria-labelledby="moment-name">
+      <section id="timeline-card" class="card" aria-labelledby="moment-name">
         <div class="row">
           <strong id="moment-time"></strong>
           <span id="moment-name" aria-live="polite"></span>
-          <button id="open" class="main" data-text="open"></button>
-          <button id="previous" data-text="previous"></button>
-          <button id="next" data-text="next"></button>
+          <span id="moment-tags"></span>
+          <div class="buttons">
+            <button id="open" class="main" data-text="open"></button>
+            <button id="previous" data-text="previous"></button>
+            <button id="next" data-text="next"></button>
+          </div>
         </div>
         <div id="timeline">
           <input id="cursor" type="range" min="0" step="0.2" />
           <div id="marks"></div>
         </div>
-        <div class="row small">
-          <div id="kinds" class="chips" role="group"></div>
-          <span id="timeline-note" class="soft"></span>
-        </div>
+        <span id="timeline-note" class="soft small"></span>
       </section>
 
-      <div class="columns">
+      <nav id="tabs">
+        <button id="tab-summary" data-text="summary"></button>
+        <button id="tab-players" data-text="players"></button>
+        <button id="tab-moments" data-text="moments"></button>
+        <button id="tab-field" data-text="fieldPart"></button>
+      </nav>
+
+      <div id="part-summary" class="columns">
+        <section class="card wide" id="teams-card">
+          <h2 data-text="teams"></h2>
+          <dl id="teams"></dl>
+          <p id="teams-note" class="soft small"></p>
+        </section>
+        <section class="card narrow" id="highlights-card">
+          <h2 data-text="highlights"></h2>
+          <ol id="highlights" class="list"></ol>
+        </section>
+      </div>
+
+      <div id="part-players" hidden>
+        <section class="card" id="players-card">
+          <div id="themes" class="chips"></div>
+          <div class="scroll"><table id="players"></table></div>
+          <p id="players-note" class="soft small"></p>
+        </section>
+        <section id="player-card" aria-labelledby="player-name" hidden>
+          <div class="row">
+            <div class="row">
+              <button id="all-players" data-text="allPlayers"></button>
+              <h2 id="player-name"></h2>
+            </div>
+            <div id="player-counts"></div>
+          </div>
+          <div class="columns">
+            <div class="card half" id="player-figures-card">
+              <div id="player-figures"></div>
+              <p class="soft small" data-text="averageNote"></p>
+            </div>
+            <div class="half">
+              <section class="card" id="player-map">
+                <h2 data-text="whereTheyPlayed"></h2>
+                <div class="field" role="img">
+                  <canvas id="player-heat" class="heat" width="960" height="656"></canvas>
+                  <svg viewBox="0 0 120 82" aria-hidden="true"><use href="#lines" /></svg>
+                </div>
+              </section>
+              <section class="card">
+                <h2 data-text="theirMoments"></h2>
+                <ol id="player-moments" class="list short"></ol>
+              </section>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section id="part-moments" class="card" hidden>
+        <div class="row">
+          <div id="kinds" class="chips" role="group"></div>
+          <label><span data-text="player"></span> <select id="only"></select></label>
+        </div>
+        <p class="soft small" data-text="filtersNote"></p>
+        <ol id="moments" class="list"></ol>
+        <p id="no-moment" class="soft" data-text="noneListed" hidden></p>
+      </section>
+
+      <div id="part-field" class="columns" hidden>
         <section id="map-card" class="card wide">
           <div class="row">
             <h2 id="map-title"></h2>
@@ -63,14 +128,16 @@
               <select id="map-time"></select>
             </div>
           </div>
-          <div id="field" role="img">
-            <canvas id="heat" width="960" height="656"></canvas>
+          <div id="field" class="field" role="img">
+            <canvas id="heat" class="heat" width="960" height="656"></canvas>
             <svg viewBox="0 0 120 82" aria-hidden="true">
               <g id="touches"></g>
-              <path
-                d="M20.3 .5H99.7L111.2 12V32H119.5V50H111.2V70L99.7 81.5H20.3L8.8 70V50H.5V32H8.8V12Z M60 .5V81.5"
-              />
-              <circle cx="60" cy="41" r="9" />
+              <g id="lines">
+                <path
+                  d="M20.3 .5H99.7L111.2 12V32H119.5V50H111.2V70L99.7 81.5H20.3L8.8 70V50H.5V32H8.8V12Z M60 .5V81.5"
+                />
+                <circle cx="60" cy="41" r="9" />
+              </g>
             </svg>
           </div>
           <div id="map-scale" class="soft small">
@@ -90,33 +157,6 @@
           <p id="nets-note" class="soft small"></p>
         </section>
       </div>
-
-      <section class="card" id="teams-card">
-        <h2 data-text="teams"></h2>
-        <dl id="teams"></dl>
-        <p id="teams-note" class="soft small"></p>
-      </section>
-
-      <details class="card" id="players-card">
-        <summary data-text="statistics"></summary>
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col" data-text="player"></th>
-                <th scope="col" data-text="points"></th>
-                <th scope="col" data-text="goals"></th>
-                <th scope="col" data-text="assists"></th>
-                <th scope="col" data-text="saves"></th>
-                <th scope="col" data-text="shots"></th>
-                <th scope="col" data-text="boost"></th>
-                <th scope="col" data-text="speed"></th>
-              </tr>
-            </thead>
-            <tbody id="players"></tbody>
-          </table>
-        </div>
-      </details>
     </main>
 
     <p id="problem" role="alert"></p>

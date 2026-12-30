@@ -181,7 +181,7 @@ export function prepareField({ position, isHeld }: Cursor) {
         ? touches
             .filter(([, , team]) => now === EVERY_TOUCH || now === `${team}:`)
             .map(([x, y, team]) => dot(x * 120, y * 82, 0.9, teamColor(team)))
-        : playersAt(all, step, of, text.ball)),
+        : playersAt(all, step, of)),
     );
   }
 
@@ -246,7 +246,7 @@ function dot(x: number, y: number, size: number, color: string): SVGElement {
 }
 
 /** Everyone at the cursor, with those that the user does not look at behind the others. */
-function playersAt(all: Presence[], step: number, of: Presence | undefined, ballName: string): SVGElement[] {
+function playersAt(all: Presence[], step: number, of: Presence | undefined): SVGElement[] {
   const isLooked = (one: Presence) =>
     !of || of.team === null || one.team === null || (one.team === of.team && (of.player === "" || one.player === of.player));
   const cars = new Map(all.flatMap((one) => {
@@ -293,14 +293,5 @@ function playersAt(all: Presence[], step: number, of: Presence | undefined, ball
   if (!ball || !place) return groups;
   const group = shape("g", { class: "now ball" });
   group.append(opens(dot(...place, 1.6, "var(--text)"), ball), opens(dot(...place, 0.5, "var(--ground)"), ball));
-  // The mark is enough where its name would cover the one of a player.
-  const name = opens(nameOf(ball, ballName, ...place), ball);
-  const [x, y] = [Number(name.getAttribute("x")), Number(name.getAttribute("y"))];
-  const covers = groups.flatMap((one) => [...one.querySelectorAll("text")]).some(
-    (other) =>
-      Math.abs(Number(other.getAttribute("y")) - y) < 2.4 &&
-      Math.abs(Number(other.getAttribute("x")) - x) < (ballName.length + (other.textContent ?? "").length) * 0.7,
-  );
-  if (!covers) group.append(name);
   return [...groups, group];
 }

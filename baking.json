@@ -8,7 +8,8 @@
   "license": "GPL-3.0-or-later",
   "access": {
     "files": "Reads the replays saved by the game on this PC, to list them and to show what happens in them. It never changes them. Another PC only sees them if you allow it. If you turn on the automatic download, keeps the replays it gets in its own folder, and removes the oldest there. If you choose so, puts them in the folder of the game instead, where it never removes nor replaces anything.",
-    "programs": "On Windows, asks `reg` where your documents are, since the game saves its replays there. If you turn on the automatic download, also asks `tasklist` whether the game runs, and connects to the servers of Epic and of the game. If you turn on the upload, sends your new replays to ballchasing.com."
+    "programs": "On Windows, asks `reg` where your documents are, since the game saves its replays there. If you turn on the automatic download, also asks `tasklist` whether the game runs.",
+    "network": "Nothing unless you turn it on. The automatic download signs in to Epic, asks the servers of the game for your last matches, and reads the version of the game on GitHub. The upload sends your new replays to ballchasing.com."
   },
   "logic": { "node": "dist/main.js" },
   "files": ["dist/decoder.wasm", "dist/measurer.js"],

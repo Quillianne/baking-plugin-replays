@@ -31,7 +31,7 @@ Goals, score and statistics are at the start of the file, and still show.
 
 ## Use it from a plugin
 
-Add `"uses": { "baking.replays": "1.1" }` to `baking.json`. All of it is in
+Add `"uses": { "baking.replays": "1.2" }` to `baking.json`. All of it is in
 [`contracts/replays.json`](contracts/replays.json).
 
 ```js
@@ -43,7 +43,8 @@ const { value, problem } = await baking.call("baking.replays@1/read", { source, 
 nothing else to do for other PCs.
 
 The data `baking.replays@1/figures` compares the teams during the match of the game.
-What is not known is `null`. To move in a replay, call `go` with the `player` and the
+What is not known is `null`. `events` of a replay has everything that happened, and `moments` puts together what
+happened in the same attack. To move in a replay, call `go` with the `player` and the
 `team` of the moment: the camera follows the settings of the user.
 
 To put a bar at the top of the Analysis page, add an entry to

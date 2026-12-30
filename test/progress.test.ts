@@ -11,7 +11,7 @@ const player = (name: string, account: string | null, team: number): HeaderPlaye
 });
 const replay = (name: string, at: number, players: HeaderPlayer[], guid: string | null = name): SavedReplay => ({
   name, path: `/${name}`, savedAt: at + 5,
-  header: { title: name, map: null, guid, playedAt: at, score: [1, 3], frames: 1, framesPerSecond: 30, goals: [], highlights: [], players },
+  header: { title: name, map: null, guid, playedAt: at, startedAt: null, type: null, secondsPlayed: null, winner: null, score: [1, 3], frames: 1, framesPerSecond: 30, goals: [], highlights: [], players },
 });
 const bagel = player("Bagel", "Epic|ab", 1);
 const brioche = player("Brioche", "Steam|1", 0);

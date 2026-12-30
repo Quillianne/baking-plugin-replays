@@ -8,14 +8,14 @@ import { aim, spot } from "../src/nets.ts";
 
 const FRAMES = 900;
 const header: ReplayHeader = {
-  title: "Final", map: "Stadium_P", guid: null, playedAt: null,
+  title: "Final", map: "Stadium_P", guid: null, playedAt: null, startedAt: null, type: null, secondsPlayed: null, winner: null,
   score: [1, 0], frames: FRAMES, framesPerSecond: 30, goals: [], highlights: [], players: [],
 };
 const players = [
-  { name: "Brioche", team: 0, boost: 300, seconds: 100, speeds: 6_000 },
-  { name: "Éclair", team: 0, boost: 100.04, seconds: 50, speeds: 1_500 },
-  { name: "Bagel", team: 1, boost: 250, seconds: 100, speeds: 5_000 },
-  { name: "Spectator", team: null, boost: 0, seconds: 0, speeds: 0 },
+  { name: "Brioche", team: 0, boost: 300, seconds: 100, speeds: 6_000, demolitions: null, touches: null },
+  { name: "Éclair", team: 0, boost: 100.04, seconds: 50, speeds: 1_500, demolitions: null, touches: null },
+  { name: "Bagel", team: 1, boost: 250, seconds: 100, speeds: 5_000, demolitions: null, touches: null },
+  { name: "Spectator", team: null, boost: 0, seconds: 0, speeds: 0, demolitions: null, touches: null },
 ];
 
 /** A ball that follows `at` during these frames. */
@@ -24,7 +24,7 @@ function decoded(events: Decoded["events"], at: (frame: number) => number[] | nu
   for (let frame = 0; frame < FRAMES; frame++) ball.set(at(frame) ?? [], frame * 6);
   const cars = players.map(() => new Float32Array(FRAMES * 3).fill(NaN));
   return {
-    frames: FRAMES, players, events, ball, cars, clock: [],
+    frames: FRAMES, players, events, ball, cars, clock: [], playlist: null,
     playSeconds: 100, play: [], possession: [60, 20], territory: [0, 0],
   };
 }

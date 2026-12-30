@@ -1,21 +1,14 @@
 /** The figures of the user in their last matches, from the replays of this PC. */
 
 import type { Me } from "./camera.ts";
-import { sameAccount } from "./camera.ts";
 import type { Progress, ProgressMatch } from "./contract.ts";
 import type { ReplayFolders, SavedReplay } from "./folders.ts";
-import type { HeaderPlayer, ReplayHeader } from "./header.ts";
 import type { Measured, Measurer } from "./measure.ts";
+import { theirsOf, type Theirs } from "./played.ts";
 
 /** Looks this far, for the matches that the user played. */
 const SEARCHED = 300;
 const GIVEN = 60;
-
-interface Theirs {
-  replay: SavedReplay;
-  header: ReplayHeader;
-  me: HeaderPlayer;
-}
 
 export interface Tools {
   folders: Pick<ReplayFolders, "list" | "contents">;
@@ -73,17 +66,9 @@ export class Progression {
   }
 }
 
-/** The most recent first. The same match can be there twice: saved, and downloaded. */
+/** The most recent first. */
 function matchesOf(replays: SavedReplay[], accounts: Me[]): Theirs[] {
-  const seen = new Set<string>();
-  const theirs = replays.flatMap((replay): Theirs[] => {
-    const { header } = replay;
-    const me = header?.players.find(({ account }) => account && accounts.some(({ id }) => sameAccount(id, account)));
-    if (!header || !me || (header.guid && seen.has(header.guid))) return [];
-    if (header.guid) seen.add(header.guid);
-    return [{ replay, header, me }];
-  });
-  return theirs
+  return theirsOf(replays, accounts)
     .toSorted((a, b) => playedAt(b) - playedAt(a))
     .slice(0, GIVEN);
 }

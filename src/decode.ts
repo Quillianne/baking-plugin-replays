@@ -10,12 +10,17 @@ export interface DecodedPlayer {
   /** In play with a car, and the sum of its speeds over them. */
   seconds: number;
   speeds: number;
+  /** Counted by the game. `null` when its version does not. */
+  demolitions: number | null;
+  touches: number | null;
 }
 
 export interface Decoded {
   frames: number;
   players: DecodedPlayer[];
   events: { frame: number; kind: string; player: number | null; other?: number }[];
+  /** As numbered by the game. */
+  playlist: number | null;
   /** The clock of the match when it changes: the frame, its seconds, and whether this is overtime. */
   clock: [number, number, boolean][];
   /** In seconds, while the ball was in play. For each team when there are two. */

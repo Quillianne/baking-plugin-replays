@@ -20,6 +20,8 @@ const COUNTERS: [(&str, &str); 6] = [
     ("MatchShots", "shot"),
     ("MatchCrossbarHits", "crossbar"),
 ];
+/// Totals of a player, which are only given and tell no event.
+const TOTALS: [&str; 2] = ["MatchDemolishes", "BallTouches"];
 /// The gauge of the game goes from 0 to 255, and lasts three seconds.
 const FULL_TANK: f32 = 255.0;
 const BURN: f32 = FULL_TANK / 3.0;
@@ -105,6 +107,9 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
             Some((id, *kind))
         })
         .collect();
+    // Older versions of the game do not write all of them.
+    let totals = TOTALS.map(|name| object(&format!("TAGame.PRI_TA:{name}")));
+    let playlist_of_match = object("ProjectX.GRI_X:ReplicatedGamePlaylist");
     let balls = starting("Archetypes.Ball.");
     let teams = starting("Archetypes.Teams.Team");
     let player_name = object("Engine.PlayerReplicationInfo:PlayerName");
@@ -136,6 +141,8 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut ball: Option<i32> = None;
     let mut ball_state = [f32::NAN; 6];
     let mut counted: HashMap<(usize, &str), i32> = HashMap::new();
+    let mut summed: HashMap<(usize, usize), i32> = HashMap::new();
+    let mut playlist: Option<i32> = None;
     let mut demolitions: HashMap<(i32, i32), usize> = HashMap::new();
     let mut tanks: HashMap<i32, Tank> = HashMap::new();
     let mut speeds: HashMap<i32, f32> = HashMap::new();
@@ -277,7 +284,18 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         for update in &frame.updated_actors {
             let (id, object) = (update.actor_id.0, update.object_id.0);
             let demolition = match &update.attribute {
+                Attribute::Int(value) if object == playlist_of_match => {
+                    playlist = Some(*value);
+                    None
+                }
                 Attribute::Int(value) => {
+                    if let (Some(total), Some(&player)) = (
+                        totals.iter().position(|total| *total == object),
+                        players.by_actor.get(&id),
+                    ) {
+                        let most = summed.entry((player, total)).or_insert(0);
+                        *most = (*most).max(*value);
+                    }
                     if let (Some(&kind), Some(&player)) =
                         (counters.get(&object), players.by_actor.get(&id))
                     {
@@ -362,13 +380,20 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         .known
         .iter()
         .zip(&drives)
-        .map(|((name, team), drive)| {
+        .enumerate()
+        .map(|(index, ((name, team), drive))| {
+            // Nothing for a player means zero, but only if the game counts it.
+            let [demolitions, touches] = [0, 1].map(|total| {
+                (totals[total] >= 0).then(|| summed.get(&(index, total)).copied().unwrap_or(0))
+            });
             json!({
                 "name": name,
                 "team": team,
                 "boost": drive.boost / FULL_TANK * 100.0,
                 "seconds": drive.seconds,
                 "speeds": drive.speeds,
+                "demolitions": demolitions,
+                "touches": touches,
             })
         })
         .collect();
@@ -377,6 +402,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
             "frames": ball_track.len(),
             "players": known,
             "events": events,
+            "playlist": playlist,
             "clock": ticks,
             "playSeconds": play_seconds,
             "play": play,

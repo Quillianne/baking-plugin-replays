@@ -20,7 +20,7 @@ import { plain } from "./moments.ts";
 import { aim, fromFrame, netOf, ownNet, spot, within, type Place } from "./nets.ts";
 
 /** In frames, of which there are thirty per second. */
-const SAME_ACTION = 15;
+export const SAME_ACTION = 15;
 /** A shot takes some time to become a goal, or to be stopped. */
 const SHOT_BEFORE = 150;
 const HIGHLIGHT_BEFORE = 15;

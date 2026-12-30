@@ -24,12 +24,16 @@ test("reads the header of a replay", () => {
   ];
   const guid = "0123456789ABCDEF0123456789ABCDEF";
   const date = "2026-12-28 21-14-05";
-  const file = replayBytes({ title: "Finale é", guid, date, score: [1, 1], goals, highlights, players });
+  const file = replayBytes({ title: "Finale é", guid, date, startedAt: 1_800_000_000_000, type: "Online", seconds: 300.5, winner: 1, score: [1, 1], goals, highlights, players });
   assert.deepEqual(parseHeader(file), {
     title: "Finale é",
     map: "Stadium_P",
     guid,
     playedAt: new Date(2026, 11, 28, 21, 14, 5).getTime(),
+    startedAt: 1_800_000_000_000,
+    type: "Online",
+    secondsPlayed: 300.5,
+    winner: 1,
     score: [1, 1],
     frames: 9000,
     framesPerSecond: 30,
@@ -37,6 +41,16 @@ test("reads the header of a replay", () => {
     highlights,
     players,
   });
+});
+
+test("tells who won, even without a goal of difference", () => {
+  const winner = (sample: Parameters<typeof replayBytes>[0]) => parseHeader(replayBytes(sample)).winner;
+  assert.equal(winner({ score: [2, 1] }), 0);
+  assert.equal(winner({ score: [1, 1] }), null);
+  assert.equal(winner({ score: [3, 1], winner: 1, forfeit: true }), 1);
+  // The blue team is a zero, which the game leaves out.
+  assert.equal(winner({ score: [1, 1], winner: 0, forfeit: true }), 0);
+  assert.equal(winner({ score: [2, 1], winner: -1 }), null);
 });
 
 test("much of the header may be missing", () => {

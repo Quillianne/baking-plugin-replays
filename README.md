@@ -20,7 +20,8 @@ replay of each match of Rocket League, and shows how it was played.
 - **Your accounts**: "That's me", on the page of a player, adds the account of a console
   to yours in BakingCore. Its matches then count in Progression. This needs BakingCore
   0.2.0-beta.7 or later.
-- **For other plugins**: which replay goes with a match, and what happens in it.
+- **For other plugins**: which replay goes with a match, what happens in it, and the
+  matches that you played, from a console too. The Session plugin adds them to your history.
 - **From another PC**: the replays stay on the PC of the game. With this plugin on
   both, and once its user accepts, the page works from anywhere.
 
@@ -106,6 +107,11 @@ What is not known is `null`. `events` of a replay has everything that happened, 
 happened in the same attack. To move in a replay, call `go` with the `player` and the
 `team` of the moment: the camera follows the settings of the user.
 
+`played` lists the matches of the user in the replays of this PC, and `playedMatch` tells
+one of them: mode, players and goals. The data `playedRevision` changes when there may be
+a new one. What to do with them, such as leaving out those that are already known, is for
+your plugin to decide. Read the matches one at a time, and not while the user plays.
+
 To put a bar at the top of the Replays page, add an entry to
 `baking.replays@1/toolbars`, with a module like this one:
 
@@ -134,6 +140,7 @@ With several bars, the page shows one at a time and the user chooses.
 | `src/figures.ts` | Boost, speed and possession, live |
 | `src/camera.ts` | Whom the camera of a replay goes to |
 | `src/matching.ts` | Finds the replay of a match |
+| `src/played.ts` | The matches of the user, for a plugin that keeps a history |
 | `src/progress.ts` | The figures of the user, match after match |
 | `src/desk.ts` | What the page shows |
 | `src/download` | The automatic download, apart from the rest |

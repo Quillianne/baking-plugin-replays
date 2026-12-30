@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Baking } from "@bakingcore/sdk";
-import type { Analysis, Answer, Figures, MatchPlayer, Progress, ReplayInfo, Shown } from "../src/contract.ts";
+import type { Analysis, Answer, Figures, MatchPlayer, Played, PlayedMatch, Progress, ReplayInfo, Shown } from "../src/contract.ts";
 import { replayBytes } from "./replay-bytes.ts";
 
 const program = process.env.BAKING;
@@ -18,6 +18,7 @@ const plugin = fileURLToPath(new URL("..", import.meta.url));
 
 /** The user, on their console. */
 const CONSOLE = { name: "Brioche", account: "PS4|123", team: 0, bot: false, score: 0, goals: 1, assists: 0, saves: 0, shots: 0 };
+const BOT = { ...CONSOLE, name: "Baguette", account: null, team: 1, bot: true, goals: 0 };
 
 test("follows the match, and reads the replays that the game saved", options, async (context) => {
   assert.ok(program);
@@ -25,7 +26,7 @@ test("follows the match, and reads the replays that the game saved", options, as
   const demos = join(home, "Documents", "My Games", "Rocket League", "TAGame", "Demos");
   await mkdir(demos, { recursive: true });
   const goals = [{ frame: 1500, player: "Brioche", team: 0 }];
-  await writeFile(join(demos, "ABC.replay"), replayBytes({ title: "Final", goals, players: [CONSOLE] }));
+  await writeFile(join(demos, "ABC.replay"), replayBytes({ title: "Final", goals, score: [1, 0], players: [CONSOLE, BOT] }));
 
   const app = spawn(program, ["dev", plugin, "--scenario", "player", "--speed", "5", "--port", "4821"], {
     env: { ...process.env, HOME: home, USERPROFILE: home, OneDrive: "" },
@@ -76,6 +77,12 @@ test("follows the match, and reads the replays that the game saved", options, as
     while (!(await players())?.[0]?.isMe) await new Promise((resolve) => setTimeout(resolve, 50));
     const { matches } = await baking.call<Progress>("baking.replays@1/progressHere");
     assert.deepEqual(matches.map(({ player }) => player.name), ["Brioche"]);
+    // For a plugin that keeps a history, which is told that there is something new.
+    const known = await baking.call<Played>("baking.replays@1/played");
+    assert.deepEqual(known.matches.map(({ name }) => name), ["ABC"]);
+    const match = await baking.call<PlayedMatch>("baking.replays@1/playedMatch", { name: "ABC" });
+    assert.deepEqual([match.winner, match.complete, match.players.map(({ isMe }) => isMe)], [0, false, [true, false]]);
+    assert.ok((await seen<number>("playedRevision", () => true)) > 0);
   }
   // The player is in a match, which is not left without asking.
   const open = await baking.call("baking.replays@1/open", { name: "ABC" });

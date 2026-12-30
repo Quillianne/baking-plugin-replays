@@ -13,6 +13,7 @@ import type { Answers } from "./matching.ts";
 import { Measurer } from "./measure.ts";
 import { Codes, callThere, openPage, propose } from "./newer.ts";
 import { ownHandler } from "./own.ts";
+import { PlayedMatches } from "./played.ts";
 import { Progression } from "./progress.ts";
 import { Shelf } from "./shelf.ts";
 import { uploads } from "./upload/index.ts";
@@ -22,6 +23,7 @@ const PUBLISH_EVERY = 1_000;
 const KEYS_EVERY = 250;
 const CAMERA_EVERY = 200;
 const NAMES_EVERY = 60_000;
+const PLAYED_EVERY = 10_000;
 /** Where an account is looked for. */
 const SEARCHED = 1_000;
 /** While the user of another PC is asked, and while it is away. */
@@ -105,6 +107,7 @@ const accounts = new Accounts({
   replay: (name) => folders.find(name),
   changed: (mine) => {
     camera.give(mine);
+    void publishPlayed().catch(report);
     void accounts.name().catch(report);
   },
   warn: (message) => baking.log.warn(message),
@@ -129,6 +132,25 @@ const progression = new Progression({
   isPlaying: () => desk.isPlaying(THIS_PC),
   warn: (message) => baking.log.warn(message),
 });
+
+const played = new PlayedMatches({
+  folders,
+  decode: (file) => decode(decoder, file),
+  accounts: () => camera.accounts,
+  warn: (message) => baking.log.warn(message),
+});
+
+let playedMark = "";
+let playedRevision = 0;
+/** The user may also say that another account is theirs. */
+async function publishPlayed(): Promise<void> {
+  const mark = JSON.stringify([await folders.mark(), camera.accounts]);
+  if (mark === playedMark) return;
+  playedMark = mark;
+  // Goes up even if the clock of the PC goes back.
+  playedRevision = Math.max(Date.now(), playedRevision + 1);
+  await baking.publish(`${CONTRACT}/playedRevision`, playedRevision);
+}
 
 let publishedAt = 0;
 let waiting: NodeJS.Timeout | undefined;
@@ -208,6 +230,8 @@ handle("progress", (input) => {
   const source = input?.source ?? THIS_PC;
   return answer(source === THIS_PC ? progression.read() : there<Progress>("progress", {}, source));
 });
+handle("played", () => played.list());
+handle("playedMatch", ({ name }) => played.read(name));
 handle("answer", async ({ key, name, yes }) => {
   const known = (await baking.storage.get<Answers>(`answer ${key}`)) ?? { yes: null, no: [] };
   const next: Answers = yes
@@ -260,6 +284,8 @@ await baking.publish(`${CONTRACT}/cameraPut`, null);
 publishKeys();
 publishFigures();
 publishSettings();
+await publishPlayed();
+setInterval(() => void publishPlayed().catch(report), PLAYED_EVERY);
 baking.game.onSources((sources) => {
   desk.follow(sources);
   // The PC that was away may be back.

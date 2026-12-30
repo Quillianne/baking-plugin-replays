@@ -322,6 +322,74 @@ export interface ProgressMatch {
   player: Result;
 }
 
+/** The matches of the user in the replays of this PC, for a plugin that keeps a history. */
+export interface Played {
+  /** An account of the user is known. */
+  knowsMe: boolean;
+  /** All of them, the most recent first. */
+  matches: PlayedSummary[];
+}
+
+export interface PlayedSummary {
+  /** Of the replay. */
+  name: string;
+  /** The identifier that the game gave to the match, in capitals. Missing from old files. */
+  guid: string | null;
+  startedAt: number;
+  endedAt: number;
+}
+
+/** What the replay says of a match. `null` when it does not tell. */
+export interface PlayedMatch extends PlayedSummary {
+  map: string | null;
+  /** As numbered by the game, such as 11 for ranked 2v2. */
+  playlist: number | null;
+  /** Such as `Online`, `Private` or `Tournament`. */
+  type: string | null;
+  /** Blue, then orange. */
+  score: [number, number];
+  /** `null` when no team won. */
+  winner: number | null;
+  overtime: boolean | null;
+  /** Played, on the clock of the match. */
+  seconds: number;
+  players: PlayedPlayer[];
+  goals: PlayedGoal[];
+  /** The whole file was read. Otherwise, a later version of this plugin may read it. */
+  complete: boolean;
+}
+
+export interface PlayedPlayer {
+  /** `Platform|Uid`, or `null` for a bot. */
+  id: string | null;
+  name: string;
+  team: number | null;
+  isMe: boolean;
+  bot: boolean;
+  /** Before the end. `false` when the file does not tell. */
+  left: boolean;
+  score: number;
+  goals: number;
+  assists: number;
+  saves: number;
+  shots: number;
+  demolitions: number | null;
+  /** Only since the versions of the game that count them, in September 2026. */
+  touches: number | null;
+  epicSaves: number | null;
+}
+
+export interface PlayedGoal {
+  /** Shown by the clock of the match, which goes up in overtime. */
+  clock: number | null;
+  overtime: boolean;
+  team: number | null;
+  scorer: string | null;
+  assister: string | null;
+  /** In km/h. */
+  speed: number | null;
+}
+
 /** A player of a replay of this PC, who has an account. */
 export interface MatchPlayer {
   name: string;
@@ -397,6 +465,8 @@ export interface Inputs {
   read: { source?: string; name: string; quick?: boolean };
   find: { source?: string; match: Clues };
   progress: { source?: string } | null;
+  played: null;
+  playedMatch: { name: string };
   answer: { key: string; name: string; yes: boolean };
   propose: { source: string };
   open: { source?: string; name: string; evenPlaying?: boolean };

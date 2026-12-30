@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.12",
+  "version": "1.13",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -93,7 +93,9 @@
             "clock": {
               "type": "array",
               "description": "The clock of the match each time that it changes: when that is, in the seconds used here, the seconds that it shows, and whether this is overtime, when it goes up from zero. To write a time as the players saw it, take the last one before it. Missing when the match has no time limit, and from what was kept before.",
-              "items": { "type": "array" }
+              "items": {
+                "type": "array"
+              }
             },
             "events": {
               "type": "array",
@@ -958,6 +960,10 @@
         "problem",
         "links"
       ]
+    },
+    "playedRevision": {
+      "description": "Changes when `played` may have something new, such as after a match is saved or downloaded.",
+      "type": "number"
     }
   },
   "functions": {
@@ -2113,6 +2119,293 @@
         "required": [
           "value",
           "problem"
+        ]
+      }
+    },
+    "played": {
+      "description": "Every match that the user played, from the replays of this PC, the most recent first. For a plugin that keeps a history: it asks again when `playedRevision` changes, and `playedMatch` gives the rest of each.",
+      "output": {
+        "type": "object",
+        "properties": {
+          "knowsMe": {
+            "type": "boolean",
+            "description": "An account of the user is known. Without one, there are no matches."
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Of the replay."
+                },
+                "guid": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Given by the game to the match, without anything but capitals and digits. Missing from old files."
+                },
+                "startedAt": {
+                  "type": "integer",
+                  "description": "Milliseconds since 1970."
+                },
+                "endedAt": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "guid",
+                "startedAt",
+                "endedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "knowsMe",
+          "matches"
+        ]
+      }
+    },
+    "playedMatch": {
+      "description": "What the replay of a match says of it. It reads the whole file, which takes about a second: ask for one at a time, and not while the user plays. Null when there is no such replay.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "output": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Of the replay."
+          },
+          "guid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Given by the game to the match, without anything but capitals and digits. Missing from old files."
+          },
+          "startedAt": {
+            "type": "integer",
+            "description": "Milliseconds since 1970."
+          },
+          "endedAt": {
+            "type": "integer"
+          },
+          "map": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "playlist": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "As numbered by the game, such as 11 for ranked 2v2."
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as `Online`, `Private` or `Tournament`."
+          },
+          "score": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Blue, then orange."
+          },
+          "winner": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The team: 0 for blue, 1 for orange. Null when no team won."
+          },
+          "overtime": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "Played, on the clock of the match."
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "`Platform|Uid`. Null for a bot."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "team": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "isMe": {
+                  "type": "boolean"
+                },
+                "bot": {
+                  "type": "boolean"
+                },
+                "left": {
+                  "type": "boolean",
+                  "description": "Before the end. False when the file does not tell."
+                },
+                "score": {
+                  "type": "integer"
+                },
+                "goals": {
+                  "type": "integer"
+                },
+                "assists": {
+                  "type": "integer"
+                },
+                "saves": {
+                  "type": "integer"
+                },
+                "shots": {
+                  "type": "integer"
+                },
+                "demolitions": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "touches": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Null for a match from before September 2026, when the game did not count them."
+                },
+                "epicSaves": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "team",
+                "isMe",
+                "bot",
+                "left",
+                "score",
+                "goals",
+                "assists",
+                "saves",
+                "shots",
+                "demolitions",
+                "touches",
+                "epicSaves"
+              ]
+            }
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clock": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Shown by the clock of the match, which goes up in overtime."
+                },
+                "overtime": {
+                  "type": "boolean"
+                },
+                "team": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "scorer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "assister": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "speed": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "In km/h."
+                }
+              },
+              "required": [
+                "clock",
+                "overtime",
+                "team",
+                "scorer",
+                "assister",
+                "speed"
+              ]
+            }
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "The whole file was read. If not, much is null, and a later version of this plugin may read it."
+          }
+        },
+        "required": [
+          "name",
+          "guid",
+          "startedAt",
+          "endedAt",
+          "map",
+          "playlist",
+          "type",
+          "score",
+          "winner",
+          "overtime",
+          "seconds",
+          "players",
+          "goals",
+          "complete"
         ]
       }
     },

@@ -88,7 +88,7 @@
                 "number",
                 "null"
               ],
-              "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+              "description": "The seconds used here are frames of the replay divided by this. It is measured in the whole file, and often lower than what the header says."
             },
             "clock": {
               "type": "array",
@@ -1136,7 +1136,7 @@
                   "number",
                   "null"
                 ],
-                "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+                "description": "The seconds used here are frames of the replay divided by this. It is measured in the whole file, and often lower than what the header says."
               },
               "events": {
                 "type": "array",
@@ -2614,7 +2614,7 @@
                   "number",
                   "null"
                 ],
-                "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+                "description": "The seconds used here are frames of the replay divided by this. It is measured in the whole file, and often lower than what the header says."
               },
               "events": {
                 "type": "array",
@@ -3231,7 +3231,7 @@
               "number",
               "null"
             ],
-            "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+            "description": "The seconds used here are frames of the replay divided by this. It is measured in the whole file, and often lower than what the header says."
           },
           "events": {
             "type": "array",

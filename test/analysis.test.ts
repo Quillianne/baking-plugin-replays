@@ -57,6 +57,14 @@ test("tells the clock of the match, unless it stands still", () => {
   assert.equal(analyse(header, { ...whole, clock: [[0, 300, false]] }).clock, undefined);
 });
 
+test("goes by the frames that were really recorded each second", () => {
+  const whole = decoded([], () => null);
+  const slow = analyse(header, { ...whole, play: [[0, 330], [400, 510]], playSeconds: 20 });
+  assert.deepEqual([slow.framesPerSecond, slow.seconds], [22, FRAMES / 22]);
+  assert.equal(slow.presence[0]?.path?.length, Math.floor((FRAMES / 22) * PATH.perSecond));
+  assert.equal(analyse(header, whole).framesPerSecond, 30);
+});
+
 test("a save shows where the ball was going, and takes the shot", () => {
   const events = [
     { frame: 300, kind: "save", player: 2 },

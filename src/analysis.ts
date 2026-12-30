@@ -30,7 +30,7 @@ const HIGHLIGHT_AFTER = 75;
 const SAVE_BEFORE = 45;
 
 export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis {
-  const { framesPerSecond } = header;
+  const framesPerSecond = (decoded && rateOf(decoded)) || header.framesPerSecond;
   const frames = header.frames || decoded?.frames || 0;
   const events = decoded && decoded.players.length > 0 ? told(header, decoded) : outlined(header);
   events.push(
@@ -68,6 +68,12 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
     presence: decoded && isUsualField(header.map) ? presence(decoded, framesPerSecond) : [],
     complete: decoded !== null,
   };
+}
+
+/** The game often records fewer frames than the header says, such as 22 a second rather than 30. */
+function rateOf({ play, playSeconds }: Decoded): number {
+  const frames = play.reduce((sum, [from, to]) => sum + to - from, 0);
+  return playSeconds > 0 ? Math.round((frames / playSeconds) * 100) / 100 : 0;
 }
 
 const side = (name: string | null): Side => ({ name, color: null });

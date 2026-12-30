@@ -34,5 +34,5 @@ export async function press(desk: Pick<Desk, "neighbour" | "go">, key: string): 
   if (key !== "previous" && key !== "next") throw new Error(`there is no key ${key}`);
   const moment = desk.neighbour(STEPS[key]);
   if (!moment) throw new Error("no moment that way, or no replay is open");
-  await desk.go(moment.seconds - LEAD);
+  await desk.go(moment.seconds - LEAD, { player: moment.player, team: moment.team });
 }

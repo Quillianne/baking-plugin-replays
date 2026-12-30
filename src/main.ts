@@ -1,16 +1,19 @@
 import { readFile } from "node:fs/promises";
-import { BakingError, ErrorCode, connect, type Caller } from "@bakingcore/sdk";
-import { CONTRACT, THIS_PC, type Analysis, type Answer, type Clues, type Found, type Inputs, type ReplayInfo } from "./contract.ts";
+import { BakingError, connect, type Caller } from "@bakingcore/sdk";
+import { Camera, type Me } from "./camera.ts";
+import { CONTRACT, THIS_PC, type Analysis, type Answer, type Clues, type Found, type Inputs, type ReplayInfo, type Settings } from "./contract.ts";
 import { Decoder } from "./decode.ts";
 import { Desk, problemOf } from "./desk.ts";
 import { ReplayFolders, documentFolders, gameFolders } from "./folders.ts";
 import { keysOf, press } from "./keys.ts";
 import type { Answers } from "./matching.ts";
+import { Codes, callThere, openPage, propose } from "./newer.ts";
 import { Shelf } from "./shelf.ts";
 
 /** The page draws again this often at most during a match. */
 const PUBLISH_EVERY = 1_000;
 const KEYS_EVERY = 250;
+const CAMERA_EVERY = 200;
 /** While the user of another PC is asked, and while it is away. */
 const RETRY_EVERY = 3_000;
 const READ_TIMEOUT = 30_000;
@@ -27,7 +30,7 @@ async function answer<T>(value: Promise<T>): Promise<Answer<T>> {
   try {
     return { value: await value, problem: null };
   } catch (error) {
-    const problem = error instanceof BakingError ? problemOf(error.code, ErrorCode) : null;
+    const problem = error instanceof BakingError ? problemOf(error.code, Codes) : null;
     if (problem === null) throw error;
     return { value: null, problem };
   }
@@ -35,7 +38,7 @@ async function answer<T>(value: Promise<T>): Promise<Answer<T>> {
 
 /** The same function of this plugin, on the PC of the game. */
 function there<T>(name: "list" | "read" | "find", input: object, source: string): Promise<T> {
-  return baking.call<T>(`${CONTRACT}/${name}Here`, input, { source, timeoutMs: READ_TIMEOUT });
+  return callThere<T>(baking, `${CONTRACT}/${name}Here`, input, source, READ_TIMEOUT);
 }
 
 const list = (source: string) =>
@@ -49,10 +52,32 @@ const find = (source: string, match: Clues, answers: Answers | null) =>
       : there<Found>("find", { match, answers }, source),
   );
 
+const camera = new Camera(
+  {
+    send: (command, source) => baking.game.send(command, source),
+    remember: (accounts) => {
+      baking.storage.set("accounts", accounts).catch(report);
+      publishSettings();
+    },
+  },
+  (await baking.storage.get<Partial<Settings>>("settings")) ?? {},
+  (await baking.storage.get<Me[]>("accounts")) ?? [],
+);
+function publishSettings(): void {
+  baking
+    .publish(`${CONTRACT}/settings`, { ...camera.settings, knowsMe: camera.knowsMe })
+    .catch(report);
+}
+
 const desk = new Desk({
   send: (command, source) => baking.game.send(command, source),
   read,
   changed: () => publishSoon(),
+  opened: (source) => {
+    // This plugin on another PC does it for its own user.
+    if (source === THIS_PC) camera.opens(source, null);
+  },
+  moved: (source, player, team) => camera.moment(source, player, team),
 });
 
 let publishedAt = 0;
@@ -72,6 +97,15 @@ function publishSoon(): void {
     // At once when the user waits for it.
     desk.shown.kind === "live" ? Math.max(publishedAt + PUBLISH_EVERY - Date.now(), 0) : 0,
   );
+}
+
+let shownFigures = "";
+function publishFigures(): void {
+  const { figures } = desk;
+  const text = JSON.stringify(figures);
+  if (text === shownFigures) return;
+  shownFigures = text;
+  baking.publish(`${CONTRACT}/figures`, figures).catch(report);
 }
 
 let shownKeys = "";
@@ -110,7 +144,7 @@ handle("answer", async ({ key, name, yes }) => {
   await baking.storage.set(`answer ${key}`, next);
 });
 handle("propose", async ({ source }) => {
-  const asked = await answer(baking.propose(source));
+  const asked = await answer(propose(baking, source));
   if (asked.problem === null) desk.asked(source);
   return { problem: asked.problem };
 });
@@ -119,27 +153,45 @@ handle("open", async ({ source = THIS_PC, name, evenPlaying = false }) => {
   // Its name is enough for the game, which finds the file by itself.
   const Data = { FileName: name };
   const sent = await answer(baking.game.send({ Command: "LoadReplay", Data }, source));
+  if (sent.problem === null) camera.opens(source, name);
   return { opened: sent.problem === null, playing: false, problem: sent.problem };
 });
 handle("show", async ({ source = THIS_PC, name, analysis, open = true }) => {
   if (name !== undefined) desk.choose({ source, name });
   else if (analysis) desk.choose({ source, analysis });
-  if (open) await baking.pages.open("analysis");
+  if (open) await openPage(baking, "analysis");
 });
 handle("seen", ({ source = THIS_PC, key }) => desk.seen(key, source));
 handle("follow", () => desk.choose(null));
-handle("go", ({ seconds }) => desk.go(seconds));
+handle("go", ({ seconds, ...moment }) => desk.go(seconds, moment));
+handle("configure", async (changes) => {
+  camera.settings = { ...camera.settings, ...changes };
+  publishSettings();
+  await baking.storage.set("settings", camera.settings);
+});
 handle("pressKey", ({ key }) => press(desk, key));
 
 await baking.publish(`${CONTRACT}/shown`, desk.shown);
 publishKeys();
+publishFigures();
+publishSettings();
 baking.game.onSources((sources) => {
   desk.follow(sources);
   // The PC that was away may be back.
   void desk.retry().catch(report);
 });
-baking.game.onState((state, source) => desk.update(state, source), { source: "all", maxRate: 10 });
+baking.game.onState(
+  (state, source) => {
+    if (source === THIS_PC) camera.learn(state);
+    desk.update(state, source);
+  },
+  { source: "all", maxRate: 10 },
+);
 baking.game.onEvent((event, source) => desk.event(event, source), { source: "all" });
 setInterval(publishKeys, KEYS_EVERY);
+setInterval(publishFigures, PUBLISH_EVERY);
+setInterval(() => {
+  for (const { source, match, replay } of desk.games()) camera.follow(source, match, replay);
+}, CAMERA_EVERY);
 setInterval(() => void desk.retry().catch(report), RETRY_EVERY);
 await baking.ready();

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Baking } from "@bakingcore/sdk";
-import type { Analysis, Answer, ReplayInfo, Shown } from "../src/contract.ts";
+import type { Analysis, Answer, Figures, ReplayInfo, Shown } from "../src/contract.ts";
 import { replayBytes } from "./replay-bytes.ts";
 
 const program = process.env.BAKING;
@@ -46,14 +46,15 @@ test("follows the match, and reads the replays that the game saved", options, as
   app.stdout.resume();
   const { host, hash } = new URL(url);
   const baking = await Baking.open(`ws://${host}/api`, hash.replace("#token=", ""));
-  const shown = (suits: (shown: Shown) => boolean) =>
-    new Promise<Shown>((resolve) => {
-      const stop = baking.watch<Shown>("baking.replays@1/shown", (value) => {
+  const seen = <T>(item: string, suits: (value: T) => boolean) =>
+    new Promise<T>((resolve) => {
+      const stop = baking.watch<T>(`baking.replays@1/${item}`, (value) => {
         if (!suits(value)) return;
         stop();
         resolve(value);
       });
     });
+  const shown = (suits: (shown: Shown) => boolean) => seen("shown", suits);
 
   await shown(({ kind, analysis }) => kind === "live" && (analysis?.touches.length ?? 0) > 3);
   const list = await baking.call<Answer<ReplayInfo[]>>("baking.replays@1/list");
@@ -66,4 +67,23 @@ test("follows the match, and reads the replays that the game saved", options, as
   await baking.call("baking.replays@1/show", { name: "ABC", open: false });
   const replay = await shown(({ kind, loading }) => kind === "replay" && !loading);
   assert.deepEqual([replay.name, replay.chosen, replay.analysis?.title], ["ABC", true, "Final"]);
+
+  // Whatever the page shows, the figures are those of the match, without the other team.
+  const figures = await seen<Figures | null>("figures", (value) => (value?.seconds ?? 0) > 3);
+  assert.ok(figures?.players.every(({ team, boost }) => (team === 0) === (boost !== null)));
+  assert.equal(figures?.teams[1].speed, null);
+  assert.ok((figures?.teams[0].speed ?? 0) > 0);
+  // The simulated user is the first blue player.
+  const me = 1;
+
+  // Another replay than the one of the match: the camera starts on the user.
+  const settings = await seen<{ knowsMe: boolean }>("settings", ({ knowsMe }) => knowsMe);
+  assert.deepEqual(settings, { startOnMe: true, viewOfMoment: false, knowsMe: true });
+  await baking.call("baking.replays@1/open", { name: "ABC", evenPlaying: true });
+  await new Promise<void>((resolve) => {
+    baking.game.onState(({ match }) => {
+      if (match?.savedReplay && match.target?.shortcut === me) resolve();
+    });
+  });
+  assert.equal(await seen("figures", (value) => value === null), null);
 });

@@ -5,7 +5,7 @@
 
 import type { Command, GameEvent, GameState, Match, SourceInfo } from "@bakingcore/sdk";
 import { nameOf } from "./folders.ts";
-import { THIS_PC, type Analysis, type Answer, type Happening, type Problem, type Shown } from "./contract.ts";
+import { THIS_PC, type Analysis, type Answer, type Figures, type Happening, type Inputs, type Problem, type Shown } from "./contract.ts";
 import { LEAD } from "./lead.ts";
 import { Live } from "./live.ts";
 
@@ -23,6 +23,10 @@ export interface Outside {
   send(command: Command, source: string): Promise<void>;
   read(source: string, name: string): Promise<Answer<Analysis>>;
   changed(): void;
+  /** A replay was just opened in this game, from here or from its own menus. */
+  opened(source: string): void;
+  /** The game goes to a moment of this player. */
+  moved(source: string, player: string | null, team: number | null): void;
 }
 
 interface Game {
@@ -42,6 +46,12 @@ interface Loaded {
   loading: boolean;
   problem: Shown["problem"];
   analysis: Analysis | null;
+}
+
+interface Playing {
+  analysis: Analysis;
+  source: string;
+  game: Game;
 }
 
 type Choice = { source: string; name: string } | { source: string; analysis: Analysis };
@@ -113,8 +123,12 @@ export class Desk {
       if (replay !== game.replay) {
         if (game.replay !== null) game.closed = { name: game.replay, at: Date.now() };
         game.replay = replay;
-        // The user just opened it, and wants to see it.
-        if (replay !== null && replay !== recent && source === this.#active()) this.#choice = null;
+        if (replay !== null && replay !== recent) {
+          // The user just opened it, and wants to see it.
+          if (source === this.#active()) this.#choice = null;
+          // One that was there before this plugin is left as it is.
+          if (before !== null) this.#outside.opened(source);
+        }
       }
       if (replay === null && !match.savedReplay && game.live?.key !== match.key) {
         game.live = this.#live(match, source);
@@ -130,6 +144,19 @@ export class Desk {
     const live = this.#game(source).live;
     if (live?.add(event) && this.shown.kind === "live" && source === this.shown.source) {
       this.#outside.changed();
+    }
+  }
+
+  /** Of the match of the game, or of the last one, whatever the page shows. */
+  get figures(): Figures | null {
+    const game = this.#games.get(this.#active());
+    return game?.replay === null ? (game.live?.figures ?? null) : null;
+  }
+
+  /** The match and the replay open in each game. */
+  *games(): Iterable<{ source: string; match: Match | null; replay: string | null }> {
+    for (const [source, { state, replay }] of this.#games) {
+      yield { source, match: state?.match ?? null, replay };
     }
   }
 
@@ -176,23 +203,38 @@ export class Desk {
   }
 
   /** The analysis of the replay that the game shows, if this is the one here. */
-  #playing(): { analysis: Analysis; source: string; game: Game } | null {
+  #playing(): Playing | null {
     const { inGame, source, analysis } = this.shown;
     const game = this.#games.get(source);
     return inGame && analysis && game ? { analysis, source, game } : null;
   }
 
-  async go(seconds: number): Promise<void> {
-    const playing = this.#playing();
+  /** The one open in this game, even if the page shows something else. */
+  async #playingIn(source: string): Promise<Playing | null> {
+    const shown = this.#playing();
+    if (shown?.source === source) return shown;
+    const game = this.#games.get(source);
+    if (!game?.replay || !game.state?.match) return null;
+    const { value } = await this.#outside.read(source, game.replay);
+    return value && { analysis: value, source, game };
+  }
+
+  /** `player` made the moment that is there, if there is one. */
+  async go(
+    seconds: number,
+    { source, player = null, team = null }: Omit<Inputs["go"], "seconds"> = {},
+  ): Promise<void> {
+    const playing = source === undefined ? this.#playing() : await this.#playingIn(source);
     if (!playing) throw new Error("this replay is not open in the game");
-    const { analysis, source, game } = playing;
+    const { analysis, game } = playing;
     const target = Math.min(Math.max(seconds, 0), analysis.seconds ?? Infinity);
     const byTime = game.state?.match?.replayPosition?.frame === null;
     const Data = byTime
       ? { TimeSeconds: target }
       : { Frame: Math.round(target * (analysis.framesPerSecond ?? DEFAULT_FPS)) };
-    await this.#outside.send({ Command: "SeekReplay", Data }, source);
+    await this.#outside.send({ Command: "SeekReplay", Data }, playing.source);
     this.#lastSeek = { seconds: target, at: Date.now() };
+    this.#outside.moved(playing.source, player, team);
   }
 
   /** The moment before or after where the game is. */

@@ -59,16 +59,19 @@ const analysis = (): Analysis => ({
 function desk(answer: () => Answer<Analysis> = () => ({ value: analysis(), problem: null })) {
   const sent: unknown[] = [];
   const read: string[] = [];
+  const camera: unknown[] = [];
   const desk = new Desk({
     send: async (command, source) => void sent.push([source, command]),
     read: async (source, name) => (read.push(`${source}/${name}`), answer()),
     changed: () => {},
+    opened: (source) => void camera.push(["opened", source]),
+    moved: (source, player, team) => void camera.push(["moved", source, player, team]),
   });
   desk.follow([
     { id: "local", name: "", active: true, connection: "connected" },
     { id: "pc-1", name: "Salon", active: false, connection: "connected" },
   ]);
-  return { desk, sent, read };
+  return { desk, sent, read, camera };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 const replay = (frame: number, changes: Partial<Match> = {}) =>
@@ -117,7 +120,8 @@ test("reads again once the other PC accepted", async () => {
 });
 
 test("the keys go to the moments around", async () => {
-  const { desk: one, sent } = desk();
+  const { desk: one, sent, camera } = desk();
+  one.update(state(null), "local");
   assert.equal(keysOf(one).next.disabled, true);
   await assert.rejects(press(one, "next"), /no moment/);
   one.update(replay(30 * 30), "local");
@@ -127,6 +131,29 @@ test("the keys go to the moments around", async () => {
   await press(one, "next");
   assert.deepEqual(sent, [["local", { Command: "SeekReplay", Data: { Frame: 55 * 30 } }]]);
   assert.equal(keysOf(one).next.disabled, true);
+  assert.deepEqual(camera, [["opened", "local"], ["moved", "local", "Brioche", 0]]);
+});
+
+test("goes to a moment of the replay in the game while the page shows another", async () => {
+  const { desk: one, sent, camera } = desk();
+  // It was open before the plugin started, which leaves the camera alone.
+  one.update(replay(0), "local");
+  one.choose({ source: "pc-1", name: "DEF" });
+  await settle();
+  await assert.rejects(one.go(10), /not open/);
+  await one.go(10, { source: "local", player: "Bagel", team: 1 });
+  assert.deepEqual(sent, [["local", { Command: "SeekReplay", Data: { Frame: 300 } }]]);
+  assert.deepEqual(camera, [["moved", "local", "Bagel", 1]]);
+  await assert.rejects(one.go(10, { source: "pc-1" }), /not open/);
+});
+
+test("compares the match of the game, never a replay", () => {
+  const { desk: one } = desk();
+  one.update(state(match()), "local");
+  one.update(state(null), "local");
+  assert.equal(one.figures?.key, "M");
+  one.update(replay(0), "local");
+  assert.equal(one.figures, null);
 });
 
 test("knows when opening a replay would end a match", () => {

@@ -1,108 +1,157 @@
-/** The front between both teams: how far up the field each one holds. */
-
-import { PATH, type Presence } from "./contract.ts";
-
-/** For each row of the field, from top to bottom, how far from the blue end the front is. */
-export type Front = number[];
-/** Where someone is, in cells of a path. */
-export type Place = [column: number, row: number];
-
-/** The front is only worked out at some rows. It is smooth in between. */
-export const ROWS = 55;
-const rowAt = (index: number) => (index / (ROWS - 1)) * (PATH.rows - 1);
-
-/** How far to their sides a player moves the front, in cells: about 13 metres. */
-const REACH = 17;
-/** They hold the ground a little ahead of them. */
-const AHEAD = 4;
-/** How much the front resists. It leaves two opponents who went past each other in the middle. */
-const RESISTS = 0.15;
-const ROUNDS = 30;
-/** The goal lines, and what the corners cut, as in the drawing of the page. */
-const LINE = 11.75;
-const CORNER = { length: 15.4, width: 15.1 };
-
-const near = Array.from({ length: PATH.rows }, (_, far) => Math.exp(-(far ** 2) / (2 * REACH ** 2)));
-
 /**
- * Halfway between both teams, the front is a thread that each player pushes towards the
- * other net, until they are behind it. Opponents push it back.
+ * The front between both teams: each place goes to the team that can be there first, and
+ * the ones that everybody is far from to the team that defends that side.
+ *
+ * Football calls this pitch control, and goes by the time that each player needs to
+ * arrive. See https://www.sfu.ca/~tswartz/papers/pitch_control.pdf. The numbers of the
+ * cars are those of https://www.smish.dev/rocket_league/ground_control and
+ * https://rlgym.org/Cheatsheets/game_values.
  */
-export function front(blue: Place[], orange: Place[]): Front | null {
+
+import { FIELD, PATH, type Presence } from "./contract.ts";
+
+/** For each row of the field, from top to bottom, how far from the blue end the front is, from 0 to 1. */
+export type Front = number[];
+
+/** Seen from above, in the unit of the game, on a field that lies on its side. */
+export interface Car {
+  x: number;
+  y: number;
+  /** For each second. */
+  speed: [x: number, y: number];
+}
+
+const LENGTH = FIELD.length;
+const WIDTH = FIELD.width;
+/** With boost, which most players have or find on their way. */
+const FASTEST = 2_300;
+/** Of the throttle for a car that starts. */
+const PUSH = 1_600;
+/** In seconds for each radian, to face the place. */
+const TURN = 0.3;
+
+/** In seconds, over flat ground. */
+export function arrival({ x, y, speed }: Car, toX: number, toY: number): number {
+  const distance = Math.hypot(toX - x, toY - y);
+  if (distance < 1) return 0;
+  const along = (speed[0] * (toX - x) + speed[1] * (toY - y)) / distance;
+  const total = Math.hypot(...speed);
+  const angle = total > 1 ? Math.acos(Math.min(Math.max(along / total, -1), 1)) : 0;
+  // Slow cars turn on the spot, or just reverse.
+  const turning = TURN * angle * (total > 300 ? 1 : 0.5);
+  const start = Math.min(Math.max(along, 0), FASTEST);
+  const pushed = (FASTEST ** 2 - start ** 2) / (2 * PUSH);
+  if (distance < pushed) return turning + (Math.sqrt(start ** 2 + 2 * PUSH * distance) - start) / PUSH;
+  return turning + (FASTEST - start) / PUSH + (distance - pushed) / FASTEST;
+}
+
+export const ROWS = 55;
+const COLUMNS = 80;
+/** In seconds. A lead much shorter than this hardly counts. */
+const LEAD = 0.6;
+/** In seconds. When nobody can be there by then, who is first says little. */
+const SOON = 1.6;
+/** What such a place counts, and how sharply it goes from one side to the other. */
+const FAR = 0.5;
+const SHARP = 0.1;
+/** How much the front resists to a bend, and the most columns that it crosses from a row to the next. */
+const STIFF = 0.3;
+const STEEPEST = 14;
+/** Rows on each side that round the front. */
+const ROUND = 2;
+
+/** One line only, so it leaves out the few places that a team holds behind the other. */
+export function front(blue: Car[], orange: Car[]): Front | null {
   if (blue.length + orange.length === 0) return null;
-  // A team without any car left only has its net.
-  const mean = (team: Place[], net: number) =>
-    team.length ? team.reduce((sum, [column]) => sum + column, 0) / team.length : net;
-  const middle = (mean(blue, LINE) + mean(orange, PATH.columns - LINE)) / 2;
-  const players = [
-    ...blue.map(([column, row]) => ({ row, way: 1, wanted: column + AHEAD - middle, push: 0 })),
-    ...orange.map(([column, row]) => ({ row, way: -1, wanted: column - AHEAD - middle, push: 0 })),
-  ];
-  const moved = (row: number) =>
-    players.reduce((sum, player) => sum + player.push * (near[Math.round(Math.abs(player.row - row))] ?? 0), 0);
-  for (let round = 0; round < ROUNDS; round++) {
-    for (const player of players) {
-      const others = moved(player.row) - player.push;
-      const push = (player.wanted - others) / (1 + RESISTS);
-      // Nobody pulls it back towards their own net.
-      player.push = push * player.way > 0 ? push : 0;
-    }
+  // Halfway between the teams. The one without a car only has its net.
+  const mean = (team: Car[], net: number) =>
+    team.length ? team.reduce((sum, { x }) => sum + x, 0) / team.length : net * LENGTH;
+  const middle = (mean(blue, 0) + mean(orange, 1)) / 2 / LENGTH;
+  const first = (team: Car[], x: number, y: number) => Math.min(...team.map((car) => arrival(car, x, y)));
+  // For each row, what is on the wrong side of a front at each column.
+  const wrong = Array.from({ length: ROWS }, (_, row) => {
+    const y = ((row + 0.5) / ROWS) * WIDTH;
+    const leads = Array.from({ length: COLUMNS }, (_, column) => {
+      const x = ((column + 0.5) / COLUMNS) * LENGTH;
+      const [ofBlue, ofOrange] = [first(blue, x, y), first(orange, x, y)];
+      const matters = Math.exp(-((Math.min(ofBlue, ofOrange) / SOON) ** 2));
+      const far = FAR * Math.tanh((middle - x / LENGTH) / SHARP);
+      return matters * Math.tanh((ofOrange - ofBlue) / LEAD) + (1 - matters) * far;
+    });
+    let sum = leads.reduce((total, lead) => total + Math.max(lead, 0), 0);
+    return [sum, ...leads.map((lead) => (sum -= lead))];
+  });
+  // The line with the least on its wrong side, and the fewest bends.
+  const steps: number[][] = [];
+  let least = wrong[0] ?? [];
+  for (const row of wrong.slice(1)) {
+    const from = row.map((_, column) => {
+      let best = column;
+      let price = Infinity;
+      for (let other = Math.max(column - STEEPEST, 0); other <= Math.min(column + STEEPEST, COLUMNS); other++) {
+        const next = (least[other] ?? 0) + STIFF * (other - column) ** 2;
+        if (next < price) [best, price] = [other, next];
+      }
+      return best;
+    });
+    least = row.map((cost, column) => cost + (least[from[column] ?? 0] ?? 0) + STIFF * ((from[column] ?? 0) - column) ** 2);
+    steps.push(from);
   }
-  return Array.from({ length: ROWS }, (_, index) => {
-    const row = rowAt(index);
+  const line = [least.indexOf(Math.min(...least))];
+  for (const from of steps.toReversed()) line.unshift(from[line[0] ?? 0] ?? 0);
+  return line.map((_, row) => {
+    const around = line.slice(Math.max(row - ROUND, 0), row + ROUND + 1);
+    const column = around.reduce((sum, one) => sum + one, 0) / around.length;
     const [start, end] = edges(row);
-    return Math.min(Math.max(middle + moved(row), start), end);
+    return Math.min(Math.max(column / COLUMNS, start), end);
   });
 }
+
+/** The goal line, and what the corners cut, as in the drawing of the page. */
+const LINE = 0.0733;
+const CORNER = { length: 0.0958, width: 0.14 };
 
 /** Where the field starts and ends on a row, without the nets. */
 function edges(row: number): [number, number] {
-  const wall = Math.min(row, PATH.rows - 1 - row);
+  const wall = (Math.min(row, ROWS - 1 - row) + 0.5) / ROWS;
   const start = LINE + CORNER.length * Math.max(0, 1 - wall / CORNER.width);
-  return [start, PATH.columns - start];
+  return [start, 1 - start];
 }
 
-/** The front at each step of the paths, or `null` when the ball was not in play. */
-export function fronts(presence: Presence[]): (Front | null)[] {
-  const ball = presence.find(({ team, player }) => team === null && player === "")?.path;
-  const length = Math.max(0, ...presence.map(({ path }) => path?.length ?? 0));
-  return Array.from({ length }, (_, step) => {
-    if (ball && (ball[step] ?? -1) < 0) return null;
-    return front(placesOf(presence, 0, step), placesOf(presence, 1, step));
-  });
-}
-
-/** Where the players of a team are at a step, or the ball for no team. */
-export function placesOf(presence: Presence[], team: number | null, step: number): Place[] {
-  return presence.flatMap((one) => {
-    const cell = one.team === team ? (one.path?.[step] ?? -1) : -1;
-    return cell < 0 ? [] : [[cell % PATH.columns, Math.floor(cell / PATH.columns)] satisfies Place];
-  });
-}
-
-/** Rows on each side that even out a front made of many. */
-const EVEN = 5;
-
-/** The front was further than this one during that part of the time, on each row. */
-export function furtherFor(all: Front[], part: number): Front {
-  const rows = Array.from({ length: all.length ? ROWS : 0 }, (_, index) => {
-    const sorted = Float64Array.from(all, (one) => one[index] ?? 0).sort();
-    return sorted[Math.round((1 - part) * (sorted.length - 1))] ?? 0;
-  });
-  if (all.length < 2) return rows;
-  return rows.map((_, index) => {
-    const around = rows.slice(Math.max(index - EVEN, 0), index + EVEN + 1);
-    return around.reduce((sum, column) => sum + column, 0) / around.length;
-  });
-}
-
-/** The part of the field that blue holds, on average. */
-export function held(all: Front[]): number {
+/** The part of the field that blue holds. */
+export function held(line: Front): number {
   let [blue, whole] = [0, 0];
-  for (let index = 0; index < ROWS; index++) {
-    const [start, end] = edges(rowAt(index));
-    whole += (end - start) * all.length;
-    for (const one of all) blue += (one[index] ?? start) - start;
+  for (const [row, column] of line.entries()) {
+    const [start, end] = edges(row);
+    blue += column - start;
+    whole += end - start;
   }
-  return whole ? blue / whole : 0.5;
+  return blue / whole;
+}
+
+/** In steps of a path, to know the speed of a car. */
+const BEFORE = 2;
+
+/** The car of a player at a step, or the ball. `null` when it is not on the field. */
+export function carOf({ path }: Presence, step: number): Car | null {
+  const place = (at: number) => {
+    const cell = path?.[at] ?? -1;
+    if (cell < 0) return null;
+    const [column, row] = [cell % PATH.columns, Math.floor(cell / PATH.columns)];
+    return { x: ((column + 0.5) / PATH.columns) * LENGTH, y: ((row + 0.5) / PATH.rows) * WIDTH };
+  };
+  const now = place(step);
+  if (!now) return null;
+  const before = place(step - BEFORE) ?? now;
+  const speed = ([now.x - before.x, now.y - before.y] as const).map((way) => (way * PATH.perSecond) / BEFORE);
+  const [alongX = 0, alongY = 0] = speed;
+  // Faster than any car: it was put somewhere else, for a kick-off or after a demolition.
+  return { ...now, speed: Math.hypot(alongX, alongY) > FASTEST * 1.2 ? [0, 0] : [alongX, alongY] };
+}
+
+/** Where the front was at a step. A player who was just demolished has no car. */
+export function frontAt(presence: Presence[], step: number): Front | null {
+  const team = (number: number) =>
+    presence.flatMap((one) => (one.team === number ? (carOf(one, step) ?? []) : []));
+  return front(team(0), team(1));
 }

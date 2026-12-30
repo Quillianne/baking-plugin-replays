@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.9",
+  "version": "1.10",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -3564,6 +3564,10 @@
           }
         }
       }
+    },
+    "progressHere": {
+      "description": "See `listHere`. Call `progress` instead.",
+      "remote": true
     },
     "pathHere": {
       "description": "Used by this plugin from another PC, to open a replay that the game does not find by its name.",

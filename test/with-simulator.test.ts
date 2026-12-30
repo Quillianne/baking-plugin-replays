@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Baking } from "@bakingcore/sdk";
-import type { Analysis, Answer, Figures, ReplayInfo, Shown } from "../src/contract.ts";
+import type { Analysis, Answer, Figures, Progress, ReplayInfo, Shown } from "../src/contract.ts";
 import { replayBytes } from "./replay-bytes.ts";
 
 const program = process.env.BAKING;
@@ -61,6 +61,9 @@ test("follows the match, and reads the replays that the game saved", options, as
   assert.deepEqual(list.value?.map(({ name, title }) => [name, title]), [["ABC", "Final"]]);
   const read = await baking.call<Answer<Analysis>>("baking.replays@1/read", { name: "ABC" });
   assert.deepEqual(read.value?.events.map(({ kind, player }) => [kind, player]), [["goal", "Brioche"]]);
+  // As another PC asks. The simulated user has played no match that is saved here.
+  const progress = await baking.call<Progress>("baking.replays@1/progressHere");
+  assert.deepEqual(progress.matches, []);
   // The player is in a match, which is not left without asking.
   const open = await baking.call("baking.replays@1/open", { name: "ABC" });
   assert.deepEqual(open, { opened: false, playing: true, problem: null });

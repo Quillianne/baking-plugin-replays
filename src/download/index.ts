@@ -1,31 +1,22 @@
 /** Connects the download to the app. Without this call, nothing of this folder runs. */
 
-import { BakingError, type Baking, type Caller } from "@bakingcore/sdk";
-import { CONTRACT, THIS_PC, type Inputs } from "../contract.ts";
-import { Codes } from "../newer.ts";
-import { Downloader, NoSecrets } from "./downloader.ts";
+import type { Baking } from "@bakingcore/sdk";
+import { CONTRACT, THIS_PC } from "../contract.ts";
+import { ownHandler } from "../own.ts";
+import { secretsOf } from "../secrets.ts";
+import { Downloader } from "./downloader.ts";
 import { Epic } from "./epic.ts";
 import { download, lastMatches } from "./history.ts";
 import { isGameRunning } from "./running.ts";
 import { latest } from "./version.ts";
 
 const LOOK_EVERY = 30_000;
-const UNKNOWN_METHOD = -32601;
 
 export async function downloads(
   baking: Baking,
   folder: string,
   saved: () => Promise<Set<string>>,
 ): Promise<void> {
-  const secret = async <T>(method: string, input: object): Promise<T> => {
-    try {
-      return (await baking.request(`secrets.${method}`, { ...input })) as T;
-    } catch (error) {
-      if (error instanceof BakingError && error.code === UNKNOWN_METHOD) throw new NoSecrets("oldApp");
-      if (error instanceof BakingError && error.code === Codes.Unavailable) throw new NoSecrets("noSecrets");
-      throw error;
-    }
-  };
   const report = (error: Error) => baking.log.error(error.message);
   let ready = false;
   const publish = () => {
@@ -37,11 +28,7 @@ export async function downloads(
     latest,
     download,
     isGameRunning,
-    secrets: {
-      get: (key) => secret("get", { key }),
-      set: (key, value) => secret("set", { key, value }),
-      delete: (key) => secret("delete", { key }),
-    },
+    secrets: secretsOf(baking),
     storage: baking.storage,
     saved,
     changed: publish,
@@ -51,12 +38,7 @@ export async function downloads(
   ready = true;
   publish();
 
-  // Another plugin has no reason to turn this on, nor to sign the user in or out.
-  const own = <Name extends keyof Inputs>(name: Name, action: (input: Inputs[Name]) => unknown) =>
-    baking.handle<Inputs[Name]>(`${CONTRACT}/${name}`, (input, caller: Caller) => {
-      if (`${caller.plugin}@1` !== CONTRACT) throw new Error("only for the page of this plugin");
-      return action(input);
-    });
+  const own = ownHandler(baking);
   own("setDownload", (input) => downloader.configure(input));
   own("linkDownload", async ({ code }) => {
     if (code === undefined) return downloader.invite();

@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { DownloadProblem, DownloadState } from "../contract.ts";
 import { parseHeader } from "../header.ts";
 import { identifier } from "../matching.ts";
+import { NoSecrets, type Secrets } from "../secrets.ts";
 import { Refused, type Epic, type Invitation, type Link, type Pass } from "./epic.ts";
 import { NotAccepted, type PastMatch } from "./history.ts";
 import { codeIn } from "./page.ts";
@@ -54,11 +55,7 @@ export interface Tools {
   latest: () => Promise<Version | null>;
   download: (url: string) => Promise<Buffer>;
   isGameRunning: () => Promise<boolean>;
-  secrets: {
-    get(key: string): Promise<string | null>;
-    set(key: string, value: string): Promise<void>;
-    delete(key: string): Promise<void>;
-  };
+  secrets: Secrets;
   storage: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> };
   /** The identifiers of the matches whose replay is already there. */
   saved: () => Promise<Set<string>>;
@@ -68,16 +65,6 @@ export interface Tools {
 
 const SECRET = "epic";
 const STORED = "download";
-
-/** Why the secrets cannot be kept, as `main.ts` tells it. */
-export class NoSecrets extends Error {
-  readonly problem: "oldApp" | "noSecrets";
-
-  constructor(problem: "oldApp" | "noSecrets") {
-    super("the app cannot keep a secret");
-    this.problem = problem;
-  }
-}
 
 export class Downloader {
   readonly #tools: Tools;

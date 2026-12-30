@@ -18,6 +18,7 @@ import { clockText, create, find, option, teamColor, update } from "./page.ts";
 import { THEMES, playersOf, showCard, showTable, themesOf, type Sorting, type Theme } from "./players.ts";
 import { showTeams } from "./teams.ts";
 import { followDownload } from "./download.ts";
+import { followUpload } from "./upload.ts";
 import { language, notice, text, translatePage } from "./text.ts";
 import { showToolbar } from "./toolbar.ts";
 
@@ -516,6 +517,7 @@ function show(next: Shown): void {
     lastSeen = last?.id ?? null;
   }
   follow(source);
+  showUpload(next);
 
   const said = notice(next);
   find("notice").hidden = said === null;
@@ -717,6 +719,7 @@ baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings)
 });
 
 followDownload(baking, call);
+const showUpload = followUpload(baking, call);
 
 addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement;

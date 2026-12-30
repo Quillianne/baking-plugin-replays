@@ -18,6 +18,8 @@
         <span class="orange"><span id="orange"></span> <span data-text="orange"></span></span>
       </p>
       <div class="buttons">
+        <a id="sent" class="button plain" target="_blank" rel="noreferrer" hidden></a>
+        <button id="send" hidden></button>
         <button id="follow" data-text="follow" hidden></button>
         <button id="choose" data-text="choose"></button>
         <button id="settings" data-text="settings"></button>
@@ -194,6 +196,8 @@
       </label>
       <!-- All of the download is in src/download and src/panel/download.ts. -->
       <section id="download" hidden></section>
+      <!-- All of the upload is in src/upload and src/panel/upload.ts. -->
+      <section id="upload" hidden></section>
     </dialog>
 
     <dialog id="confirm" aria-labelledby="confirm-title">

@@ -50,6 +50,7 @@ async function bench(context: TestContext, changes: Partial<Tools> = {}) {
       set: async (key, value) => void stored.set(key, structuredClone(value)),
     },
     saved: async () => new Set(),
+    doubles: async () => [],
     gameFolder: async () => null,
     placed: () => {},
     changed: () => {},
@@ -324,4 +325,20 @@ test("moves a chosen replay to the folder of the game, with its date", async (co
   assert.ok(Math.abs((await stat(join(game, "A.replay"))).mtimeMs - mtimeMs) < 2);
   assert.equal(await downloader.canKeep("A"), false);
   assert.equal(downloader.state.files, 1);
+});
+
+test("removes its own copy once the user saved the match in the game", async (context) => {
+  const { linked, folder, tools, asked } = await bench(context);
+  const downloader = await linked();
+  await downloader.tidy();
+  assert.equal(downloader.state.files, 2);
+  tools.doubles = async () => ["A", "../secret"];
+  await writeFile(join(folder, "..", "secret.replay"), "no");
+  await downloader.tidy();
+  assert.deepEqual(await readdir(folder), ["B.replay"]);
+  assert.ok((await readdir(join(folder, ".."))).includes("secret.replay"));
+  // Nor does it come back.
+  asked.length = 0;
+  await downloader.run();
+  assert.deepEqual(asked, ["matches"]);
 });

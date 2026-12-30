@@ -15,7 +15,7 @@ const LOOK_EVERY = 30_000;
 export async function downloads(
   baking: Baking,
   folder: string,
-  shared: Pick<Tools, "saved" | "gameFolder" | "placed">,
+  shared: Pick<Tools, "saved" | "doubles" | "gameFolder" | "placed">,
 ): Promise<void> {
   const report = (error: Error) => baking.log.error(error.message);
   let ready = false;
@@ -57,5 +57,5 @@ export async function downloads(
     if (guid && guid !== match) void downloader.played().catch(report);
     match = guid ?? match;
   }, { source: THIS_PC, maxRate: 1 });
-  setInterval(() => void downloader.look().catch(report), LOOK_EVERY);
+  setInterval(() => void downloader.tidy().then(() => downloader.look()).catch(report), LOOK_EVERY);
 }

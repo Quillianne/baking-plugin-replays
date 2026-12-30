@@ -3,9 +3,9 @@
 import { analyse } from "./analysis.ts";
 import type { Analysis, Clues, Found, ReplayInfo } from "./contract.ts";
 import type { Decoded } from "./decode.ts";
-import type { ReplayFolders, SavedReplay } from "./folders.ts";
+import { identifier, type ReplayFolders, type SavedReplay } from "./folders.ts";
 import type { ReplayHeader } from "./header.ts";
-import { find, identifier, info, type Answers } from "./matching.ts";
+import { find, info, type Answers } from "./matching.ts";
 import { waiting, withMeasures, type Measurer } from "./measure.ts";
 
 /** What the page offers, and what one searches in. */
@@ -47,6 +47,11 @@ export class Shelf {
   async identifiers(): Promise<Set<string>> {
     const replays = await this.#folders.list(SEARCHED);
     return new Set(replays.flatMap(({ header }) => (header?.guid ? [identifier(header.guid)] : [])));
+  }
+
+  /** Downloaded replays that the user also saved in the game, by name. */
+  async doubles(): Promise<string[]> {
+    return (await this.#folders.doubles(SEARCHED)).map(({ name }) => name);
   }
 
   async find(match: Clues, answers: Answers | null): Promise<Found> {

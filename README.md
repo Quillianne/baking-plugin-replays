@@ -68,6 +68,9 @@ show in the menus of the game. "Keep in the game" moves one to the folder of the
 setting puts all the next ones there: its list then grows with each match, since nothing
 is ever removed nor replaced in that folder.
 
+A match whose replay is already there is not downloaded. If you save it in the game after
+that, the copy of the plugin goes away.
+
 This needs a version of BakingCore that keeps secrets, later than 0.2.0-beta.4.
 
 ## Upload to Ballchasing

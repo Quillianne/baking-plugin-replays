@@ -16,7 +16,7 @@ import { NotAccepted, download, lastMatches } from "../src/download/history.ts";
 import { SIGN_IN, codeIn } from "../src/download/page.ts";
 import { KNOWN, latest } from "../src/download/version.ts";
 import { parseHeader } from "../src/header.ts";
-import { identifier } from "../src/matching.ts";
+import { identifier } from "../src/folders.ts";
 
 const PATIENCE = 20 * 60_000;
 const folder = join(process.cwd(), "try-download");

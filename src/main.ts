@@ -243,6 +243,7 @@ setInterval(() => void desk.retry().catch(report), RETRY_EVERY);
 if (downloaded) {
   await downloads(baking, downloaded, {
     saved: () => shelf.identifiers(),
+    doubles: () => shelf.doubles(),
     gameFolder: () => lastUsed(ofGame),
     placed: (names) => (folders.dated = new Set(names.map((name) => name.toLowerCase()))),
   });

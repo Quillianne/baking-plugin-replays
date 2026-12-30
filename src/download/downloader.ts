@@ -10,9 +10,8 @@
 import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { DownloadProblem, DownloadState, Inputs } from "../contract.ts";
-import { nameOf } from "../folders.ts";
+import { identifier, nameOf } from "../folders.ts";
 import { parseHeader } from "../header.ts";
-import { identifier } from "../matching.ts";
 import { NoSecrets, type Secrets } from "../secrets.ts";
 import { Refused, type Epic, type Invitation, type Link, type Pass } from "./epic.ts";
 import { NotAccepted, type PastMatch } from "./history.ts";
@@ -64,6 +63,8 @@ export interface Tools {
   storage: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> };
   /** The identifiers of the matches whose replay is already there. */
   saved: () => Promise<Set<string>>;
+  /** The names of the downloaded replays that the user also saved in the game. */
+  doubles: () => Promise<string[]>;
   /** The folder of the game, or `null` when it is not known. */
   gameFolder: () => Promise<string | null>;
   /** The names of the replays that this put there. */
@@ -349,6 +350,18 @@ export class Downloader {
     await this.#count();
     await this.#keep();
     return true;
+  }
+
+  /** Removes from the folder of the plugin what the user also saved in the game. Called from time to time. */
+  async tidy(): Promise<void> {
+    if (this.#files.count === 0 || this.#working) return;
+    const files = await Promise.all((await this.#tools.doubles()).map((name) => this.#find(name)));
+    const found = files.filter((file) => file !== null);
+    if (found.length === 0) return;
+    // One that the game has open goes away later.
+    for (const { path } of found) await rm(path, { force: true }).catch(() => {});
+    await this.#count();
+    this.#tools.changed();
   }
 
   async #find(name: string) {

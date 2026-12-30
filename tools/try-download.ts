@@ -1,12 +1,13 @@
 /**
- * Tries the download with a real account, away from the app: `node tools/try-download.ts`.
+ * Tries the download with a real account, away from the app: `node tools/try-download.ts`,
+ * with `limited` for the limited link.
  *
  * Opens a page on this PC only, where the user pastes what Epic shows. Keeps at most
  * three replays and a report without names in `try-download`, then ends the access.
  */
 
 import { randomBytes } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -65,15 +66,30 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Try the download</titl
 <li><form method="post"><input type="password" name="code" autocomplete="off" aria-label="Code"> <button>OK</button></form></li></ol>`;
 
 const epic = new Epic();
-let link: Link | null = null;
-try {
+const isLimited = process.argv[2] === "limited";
+
+async function limited(): Promise<Link> {
+  report.step = "sign in";
+  const invitation = await epic.invite();
+  console.log(`PAGE: ${invitation.url}\nCODE: ${invitation.code}`);
+  const given = await epic.wait(invitation, new AbortController().signal);
+  if (!given) throw new Error("nobody came");
+  return given;
+}
+
+async function lasting(): Promise<Link> {
   // A code that cannot be right: the answer tells whether Epic listens at all.
   report.step = "reach Epic";
   const answer = await epic.link("0".repeat(32)).then(() => "", (error: unknown) => (error instanceof Refused ? error.code : String(error)));
   report.reached = answer;
   if (!answer.includes("oauth")) throw new Error("Epic does not listen");
   report.step = "sign in";
-  link = await epic.link(await askCode());
+  return epic.link(await askCode());
+}
+
+let link: Link | null = null;
+try {
+  link = isLimited ? await limited() : await lasting();
   report.linkDays = days(link.refreshUntil);
   report.step = "renew";
   link = await epic.renew(link);
@@ -94,13 +110,17 @@ try {
   report.withReplay = some.length;
   report.step = "download";
   await mkdir(folder, { recursive: true });
+  // The same account gives the same matches with both links.
+  const pathOf = (id: string) => join(folder, `${identifier(id)}.replay`);
+  const before = await Promise.all(matches.map(({ id }) => access(pathOf(id)).then(() => 1, () => 0)));
+  report.alreadyHere = before.reduce<number>((sum, one) => sum + one, 0);
   const files: object[] = [];
   report.files = files;
   for (const match of some.slice(0, 3)) {
     const address = new URL(match.replay ?? "");
     const file = await download(address.href);
     const header = parseHeader(file);
-    await writeFile(join(folder, `${identifier(match.id)}.replay`), file);
+    await writeFile(pathOf(match.id), file);
     files.push({
       from: `${address.protocol}//${address.hostname}`,
       kilobytes: Math.round(file.length / 1024),

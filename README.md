@@ -13,10 +13,11 @@ replay of each match of Rocket League, and shows how it was played.
   - **Moments**: goals and how they came, saves, shots, crossbars, demolitions,
     kick-offs, duels and passes, by kind and by player. Each at the time that the
     clock of the match showed, such as 4:06, or +0:32 in overtime.
-  - **Field**: a map, and both goals from the front with where each ball went in, or
-    was going in when someone stopped it.
+  - **Field**: who holds the field at the cursor, or where a player, a team or the ball
+    was, with the place of everyone at the cursor. Below, both goals from the front with
+    where each ball went in, or was going in when someone stopped it.
 
-![Where the ball was, and where it went in each goal](docs/field.png)
+![Which team holds the field, with the place of every player](docs/field.png)
 
 - **Progression**: your figures in your last 20 matches of a mode, with their average,
   how they change, and the last 5 beside those before. From the replays that you have.
@@ -37,7 +38,9 @@ The game only keeps the replays that the player saves. An option gets the others
 
 | | Live | Replay |
 | --- | --- | --- |
-| Map | Where the ball was touched | Where the ball, each team and each player were, or which team was there more: all along, up to the cursor, or during the last 30 seconds |
+| Map | Where the ball was touched | Where the ball, each team and each player were: all along, up to the cursor, or during the last 30 seconds. Or which team holds the field at the cursor |
+| Field possession | No | An estimate. Around the players, a place goes to the team that can be there first, by the place and the speed of its cars. Far from them, to the team that defends that side. Boost and height do not count |
+| Names and colors of the teams | Those that the game gives | The names when they are not the usual ones, always in blue and orange |
 | Goals | Where the ball went in, sometimes only once the replay of the goal ends, since the game first sends the place of the goal before | Where the ball went in |
 | Saves | Where the ball was touched | Where the ball was going in, worked out from its speed |
 | Boost and speed | Hidden by the game for the other team while you play | Of everyone |

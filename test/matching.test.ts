@@ -15,13 +15,13 @@ const match: Clues = {
   ],
 };
 
-function replay(name: string, { guid = null as string | null, minutes = 6, score = [3, 2] as [number, number], names = ["Brioche", "Bagel"] } = {}): SavedReplay {
+function replay(name: string, { guid = null as string | null, minutes = 6, score = [3, 2] as [number, number], names = ["Brioche", "Bagel"], startedAt = null as number | null } = {}): SavedReplay {
   const numbers = { bot: false, score: 0, goals: 0, assists: 0, saves: 0, shots: 0 };
   const playedAt = START + minutes * MINUTE;
   return {
     name, path: name, savedAt: playedAt,
     header: {
-      title: name, map: null, guid, playedAt, score, frames: 1, framesPerSecond: 30, goals: [], highlights: [],
+      title: name, map: null, guid, playedAt, startedAt, type: null, secondsPlayed: null, winner: null, score, frames: 1, framesPerSecond: 30, goals: [], highlights: [],
       players: names.map((name, index) => ({ name, account: null, team: index % 2, ...numbers })),
     },
   };
@@ -46,6 +46,11 @@ test("without it, the players, the score and the time are", () => {
   assert.deepEqual(status([...others, replay("this")]), ["found", "this"]);
   assert.deepEqual(status(others), ["none"]);
   assert.deepEqual(status([]), ["none"]);
+});
+
+test("the time of the servers comes before the one of a PC", () => {
+  assert.deepEqual(status([replay("this", { minutes: 126, startedAt: START })]), ["found", "this"]);
+  assert.deepEqual(status([replay("other", { startedAt: START - 60 * MINUTE })]), ["none"]);
 });
 
 test("a name that changed does not hide an account", () => {

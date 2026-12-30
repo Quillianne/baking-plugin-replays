@@ -63,7 +63,8 @@ function compare(
 
   const players = common(match, header);
   if (players < ENOUGH_PLAYERS) return null;
-  const { playedAt } = header;
+  // The first one does not depend on the clock of a PC.
+  const playedAt = header.startedAt ?? header.playedAt;
   const away =
     playedAt === null
       ? null

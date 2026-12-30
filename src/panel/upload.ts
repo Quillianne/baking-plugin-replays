@@ -126,8 +126,10 @@ export function followUpload(baking: Baking, call: Call): (shown: Shown) => void
       if (input.value.trim()) void call("setUpload", { key: input.value });
       input.value = "";
     };
-    row.append(page, input, save);
-    return [create("p", "", text.getKey), row];
+    const first = create("div", "buttons");
+    first.append(page);
+    row.append(input, save);
+    return [create("p", "", text.getKey), first, row];
   };
 
   baking.watch<UploadState>(`${CONTRACT}/upload`, (next) => {

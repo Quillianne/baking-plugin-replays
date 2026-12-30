@@ -1,14 +1,14 @@
 {
   "id": "baking.replays",
   "name": "Replays",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "api": 2,
   "description": "Finds the replay of each match, and shows how it was played.",
   "author": "Quillianne",
   "license": "GPL-3.0-or-later",
   "access": {
     "files": "Reads the replays saved by the game on this PC, to list them and to show what happens in them. It never changes them. Another PC only sees them if you allow it. If you turn on the automatic download, keeps the replays it gets in its own folder, and removes the oldest.",
-    "programs": "On Windows, asks `reg` where your documents are, since the game saves its replays there. If you turn on the automatic download, also asks `tasklist` whether the game runs, and connects to the servers of Epic and of the game."
+    "programs": "On Windows, asks `reg` where your documents are, since the game saves its replays there. If you turn on the automatic download, also asks `tasklist` whether the game runs, and connects to the servers of Epic and of the game. If you turn on the upload, sends your new replays to ballchasing.com."
   },
   "logic": { "node": "dist/main.js" },
   "files": ["dist/decoder.wasm", "dist/measurer.js"],

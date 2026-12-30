@@ -935,6 +935,12 @@ a.button {
   text-decoration: none;
 }
 
+a.button.plain {
+  border-color: var(--line);
+  background: var(--raised);
+  color: inherit;
+}
+
 .setting {
   display: flex;
   align-items: flex-start;

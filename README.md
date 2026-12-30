@@ -3,7 +3,7 @@
 A plugin for [BakingCore](https://github.com/Quillianne/BakingCore) that finds the
 replay of each match of Rocket League, and shows how it was played.
 
-- **Analysis page**, for a replay, or live with less detail. The timeline stays at the
+- **Replays page**, for a replay, or live with less detail. The timeline stays at the
   top, with four parts below:
   - **Summary**: the teams compared, and the key moments with the score.
   - **Players**: score, boost, moves and place of each one, in tables that sort. A
@@ -106,7 +106,7 @@ What is not known is `null`. `events` of a replay has everything that happened, 
 happened in the same attack. To move in a replay, call `go` with the `player` and the
 `team` of the moment: the camera follows the settings of the user.
 
-To put a bar at the top of the Analysis page, add an entry to
+To put a bar at the top of the Replays page, add an entry to
 `baking.replays@1/toolbars`, with a module like this one:
 
 ```js

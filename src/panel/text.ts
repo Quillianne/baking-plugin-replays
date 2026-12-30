@@ -19,7 +19,7 @@ function listed(word: string, events: Happening[], counts: Counts): string {
 }
 
 const en = {
-  analysis: "Analysis",
+  title: "Replays",
   blue: "Blue",
   orange: "Orange",
   follow: "Back to the game",
@@ -248,7 +248,7 @@ const en = {
 const of = (name: string) => (/^[aeiouyàâéèêëîïôöûü]/i.test(name) ? `d’${name}` : `de ${name}`);
 
 const fr: typeof en = {
-  analysis: "Analyse",
+  title: "Replays",
   blue: "Bleus",
   orange: "Oranges",
   follow: "Revenir au jeu",
@@ -483,7 +483,7 @@ export const text = language === "fr" ? fr : en;
 
 export function translatePage(): void {
   document.documentElement.lang = language;
-  document.title = text.analysis;
+  document.title = text.title;
   for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
     const value = text[element.dataset.text as keyof typeof en];
     if (typeof value === "string") element.textContent = value;

@@ -4,6 +4,7 @@ import type { GameEvent, GameState, Match, PlayerRef } from "@bakingcore/sdk";
 import type { Analysis, Figures, Happening, Touch } from "./contract.ts";
 import { FIELD } from "./contract.ts";
 import { Counter } from "./figures.ts";
+import { plain } from "./moments.ts";
 import { netOf, ownNet, spot, type Place } from "./nets.ts";
 
 /** A save is told a little after the touch that made it. */
@@ -50,6 +51,7 @@ export class Live {
       seconds: this.#started ? this.#seconds : null,
       framesPerSecond: null,
       events: [...this.#events],
+      moments: plain(this.#events),
       players: match.players.map(({ id, shortcut, name, team, stats }) => ({
         name,
         team,

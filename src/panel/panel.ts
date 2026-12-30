@@ -13,6 +13,7 @@ import {
   type TeamFigures,
 } from "../contract.ts";
 import { LEAD } from "../lead.ts";
+import { moments as grouped, type Told } from "../moments.ts";
 import { clockText, create, find, option, teamColor } from "./page.ts";
 import { language, notice, text, translatePage } from "./text.ts";
 import { showToolbar } from "./toolbar.ts";
@@ -52,9 +53,13 @@ function showProblem(problem: string): void {
 
 // The moments
 
-function moments(): Happening[] {
-  return shown?.analysis?.events.filter(({ kind }) => !hidden.has(kind)) ?? [];
+/** One for each attack, among the kinds that the user looks at. */
+function moments(): Told[] {
+  return grouped(shown?.analysis?.events.filter(({ kind }) => !hidden.has(kind)) ?? []);
 }
+
+/** `selected` is any event of the moment, which can grow during a match. */
+const isSelected = ({ events }: Told) => selected !== null && events.includes(selected);
 
 function length(): number {
   const { seconds = null, events = [] } = shown?.analysis ?? {};
@@ -62,11 +67,11 @@ function length(): number {
 }
 
 /** The game follows, when it shows this replay. */
-function select(event: Happening): void {
+function select({ event, start }: Told): void {
   selected = event.id;
   if (shown?.inGame) {
     void call("go", {
-      seconds: event.seconds - LEAD,
+      seconds: start - LEAD,
       player: event.player,
       team: event.team,
     });
@@ -76,21 +81,21 @@ function select(event: Happening): void {
 
 function step(by: 1 | -1): void {
   const list = moments();
-  const at = list.findIndex(({ id }) => id === selected);
+  const at = list.findIndex(isSelected);
   const next = at < 0 ? (by === 1 ? list[0] : list.at(-1)) : list[at + by];
   if (next) select(next);
 }
 
 /** The same mark on the bar and in the nets. */
-function mark(event: Happening): HTMLButtonElement {
+function mark(event: Happening, moment: Told): HTMLButtonElement {
   const button = create("button", `mark ${event.kind}`);
   const name = `${clockText(event.seconds)} ${text.tell(event)}`;
   button.title = name;
   button.setAttribute("aria-label", name);
-  button.setAttribute("aria-pressed", String(event.id === selected));
+  button.setAttribute("aria-pressed", String(isSelected(moment)));
   button.style.setProperty("--team", teamColor(event.team));
   button.append(create("span"));
-  button.onclick = () => select(event);
+  button.onclick = () => select(moment);
   return button;
 }
 
@@ -98,29 +103,36 @@ function showMoments(): void {
   const list = moments();
   const total = length();
   find("marks").replaceChildren(
-    ...list.map((event) => {
-      const button = mark(event);
+    ...list.map((moment) => {
+      const { event } = moment;
+      const button = mark(event, moment);
+      const name = `${clockText(event.seconds)} ${text.tellMoment(moment)}`;
+      button.title = name;
+      button.setAttribute("aria-label", name);
       button.style.left = `${(event.seconds / total) * 100}%`;
       return button;
     }),
   );
   for (const net of [0, 1]) {
     find(`net-${net}`).replaceChildren(
-      ...list.flatMap((event) => {
-        if (event.spot?.net !== net) return [];
-        const button = mark(event);
-        // The buttons above already offer the same to the keyboard.
-        button.tabIndex = -1;
-        button.style.left = `${event.spot.x * 100}%`;
-        button.style.bottom = `${event.spot.y * 100}%`;
-        return [button];
-      }),
+      // Every one of them, since each has its own place.
+      ...list.flatMap((moment) =>
+        [...moment.before, moment.event, ...moment.after].flatMap((event) => {
+          if (event.spot?.net !== net) return [];
+          const button = mark(event, moment);
+          // The buttons above already offer the same to the keyboard.
+          button.tabIndex = -1;
+          button.style.left = `${event.spot.x * 100}%`;
+          button.style.bottom = `${event.spot.y * 100}%`;
+          return [button];
+        }),
+      ),
     );
   }
-  const current = list.find(({ id }) => id === selected);
-  find("moment-time").textContent = clockText(current?.seconds ?? position ?? 0);
-  find("moment-name").textContent = current ? text.tell(current) : list.length ? "" : text.noMoment;
-  const at = list.findIndex(({ id }) => id === selected);
+  const current = list.find(isSelected);
+  find("moment-time").textContent = clockText(current?.event.seconds ?? position ?? 0);
+  find("moment-name").textContent = current ? text.tellMoment(current) : list.length ? "" : text.noMoment;
+  const at = list.findIndex(isSelected);
   find<HTMLButtonElement>("previous").disabled = list.length === 0 || at === 0;
   find<HTMLButtonElement>("next").disabled = list.length === 0 || at === list.length - 1;
   showPosition();
@@ -283,8 +295,8 @@ function show(next: Shown): void {
   if (kind === "live") {
     const last = moments().at(-1);
     // The last one, unless the user looks at another.
-    if (selected === null || selected === lastSeen) selected = last?.id ?? null;
-    lastSeen = last?.id ?? null;
+    if (selected === null || selected === lastSeen) selected = last?.main ?? null;
+    lastSeen = last?.main ?? null;
   }
   follow(source);
 

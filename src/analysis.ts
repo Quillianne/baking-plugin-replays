@@ -13,6 +13,7 @@ import {
 import type { Decoded } from "./decode.ts";
 import { shares, tenth, together } from "./figures.ts";
 import type { ReplayHeader } from "./header.ts";
+import { plain } from "./moments.ts";
 import { aim, fromFrame, netOf, ownNet, spot, within, type Place } from "./nets.ts";
 
 /** In frames, of which there are thirty per second. */
@@ -34,17 +35,19 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
       .map((frame) => ({ ...NOTHING, kind: "highlight" as const, frame })),
   );
   events.sort((a, b) => a.frame - b.frame);
+  const happened = events.map(({ frame, ...event }, id) => ({
+    id,
+    ...event,
+    seconds: Math.round((frame / framesPerSecond) * 100) / 100,
+  }));
   return {
     title: header.title,
     map: header.map,
     score: header.score,
     seconds: frames ? frames / framesPerSecond : null,
     framesPerSecond,
-    events: events.map(({ frame, ...event }, id) => ({
-      id,
-      ...event,
-      seconds: Math.round((frame / framesPerSecond) * 100) / 100,
-    })),
+    events: happened,
+    moments: plain(happened),
     players: header.players.map(({ account: _, ...player }): Result => {
       const drive = decoded?.players.find(({ name }) => name === player.name);
       const known = drive && drive.seconds > 0;

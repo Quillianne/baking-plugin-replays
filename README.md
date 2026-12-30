@@ -12,6 +12,8 @@ replay of each match of Rocket League, and shows how it was played.
     kick-offs, duels and passes, by kind and by player.
   - **Field**: a map, and both goals from the front with where each ball went in, or
     was going in when someone stopped it.
+- **Progression**: your figures in your last 20 matches of a mode, with their average,
+  how they change, and the last 5 beside those before. From the replays that you have.
 - **Camera**: a replay starts on you when you are in it, even if you open it from the
   menus of the game. A setting also goes to the player of each moment.
 - **For other plugins**: which replay goes with a match, and what happens in it.
@@ -122,6 +124,7 @@ With several bars, the page shows one at a time and the user chooses.
 | `src/figures.ts` | Boost, speed and possession, live |
 | `src/camera.ts` | Whom the camera of a replay goes to |
 | `src/matching.ts` | Finds the replay of a match |
+| `src/progress.ts` | The figures of the user, match after match |
 | `src/desk.ts` | What the page shows |
 | `src/download` | The automatic download, apart from the rest |
 | `src/upload` | The upload, apart from the rest too |

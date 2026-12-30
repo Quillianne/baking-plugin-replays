@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { BakingError, connect, type Caller } from "@bakingcore/sdk";
 import { Camera, type Me } from "./camera.ts";
 import { downloads } from "./download/index.ts";
-import { CONTRACT, THIS_PC, type Analysis, type Answer, type Clues, type Found, type Inputs, type ReplayInfo, type Settings } from "./contract.ts";
+import { CONTRACT, THIS_PC, type Analysis, type Answer, type Clues, type Found, type Inputs, type Progress, type ReplayInfo, type Settings } from "./contract.ts";
 import { decode } from "./decode.ts";
 import { Desk, problemOf } from "./desk.ts";
 import { ReplayFolders, documentFolders, gameFolders } from "./folders.ts";
@@ -11,6 +11,7 @@ import { keysOf, press } from "./keys.ts";
 import type { Answers } from "./matching.ts";
 import { Measurer } from "./measure.ts";
 import { Codes, callThere, openPage, propose } from "./newer.ts";
+import { Progression } from "./progress.ts";
 import { Shelf } from "./shelf.ts";
 import { uploads } from "./upload/index.ts";
 
@@ -56,7 +57,7 @@ async function answer<T>(value: Promise<T>): Promise<Answer<T>> {
 }
 
 /** The same function of this plugin, on the PC of the game. */
-function there<T>(name: "list" | "read" | "find" | "path", input: object, source: string): Promise<T> {
+function there<T>(name: "list" | "read" | "find" | "path" | "progress", input: object, source: string): Promise<T> {
   return callThere<T>(baking, `${CONTRACT}/${name}Here`, input, source, READ_TIMEOUT);
 }
 
@@ -97,6 +98,14 @@ const desk = new Desk({
     if (source === THIS_PC) camera.opens(source, null);
   },
   moved: (source, player, team) => camera.moment(source, player, team),
+});
+
+const progression = new Progression({
+  folders,
+  measurer,
+  accounts: () => camera.accounts,
+  isPlaying: () => desk.isPlaying(THIS_PC),
+  warn: (message) => baking.log.warn(message),
 });
 
 let publishedAt = 0;
@@ -159,6 +168,7 @@ baking.handle<{ match: Clues; answers: Answers | null }>(`${CONTRACT}/findHere`,
   shelf.find(input.match, input.answers),
 );
 
+baking.handle(`${CONTRACT}/progressHere`, () => progression.read());
 baking.handle<{ name: string }>(`${CONTRACT}/pathHere`, ({ name }) => pathOf(THIS_PC, name));
 
 handle("list", (input) => list(input?.source ?? THIS_PC));
@@ -166,6 +176,10 @@ handle("read", ({ source = THIS_PC, name, quick }) => read(source, name, quick))
 handle("find", async ({ source = THIS_PC, match }) =>
   find(source, match, await baking.storage.get<Answers>(`answer ${match.key}`)),
 );
+handle("progress", (input) => {
+  const source = input?.source ?? THIS_PC;
+  return answer(source === THIS_PC ? progression.read() : there<Progress>("progress", {}, source));
+});
 handle("answer", async ({ key, name, yes }) => {
   const known = (await baking.storage.get<Answers>(`answer ${key}`)) ?? { yes: null, no: [] };
   const next: Answers = yes

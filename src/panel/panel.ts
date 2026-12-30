@@ -2,6 +2,7 @@ import { connect, type GameState, type SourceInfo, type Stop } from "@bakingcore
 import {
   CONTRACT,
   PATH,
+  THIS_PC,
   type Analysis,
   type Answer,
   type Happening,
@@ -18,6 +19,7 @@ import { clockText, create, find, option, teamColor, update } from "./page.ts";
 import { THEMES, playersOf, showCard, showTable, themesOf, type Sorting, type Theme } from "./players.ts";
 import { showTeams } from "./teams.ts";
 import { followDownload } from "./download.ts";
+import { prepareProgress } from "./progress.ts";
 import { followUpload } from "./upload.ts";
 import { language, notice, text, translatePage } from "./text.ts";
 import { showToolbar } from "./toolbar.ts";
@@ -718,6 +720,7 @@ baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings)
   find("start-on-me-note").textContent = settings.knowsMe ? text.startOnMeNote : text.unknownMe;
 });
 
+prepareProgress(call, () => shown?.source ?? THIS_PC);
 followDownload(baking, call);
 const showUpload = followUpload(baking, call);
 

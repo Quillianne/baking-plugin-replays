@@ -53,6 +53,10 @@ export class Camera {
     this.#accounts = accounts;
   }
 
+  get accounts(): Me[] {
+    return this.#accounts;
+  }
+
   get knowsMe(): boolean {
     return this.#accounts.length > 0;
   }
@@ -140,7 +144,8 @@ function isAccount(id: string): boolean {
   return Boolean(platform) && Boolean(uid) && !/^0*$/.test(uid ?? "");
 }
 
-function sameAccount(a: string | undefined, b: string): boolean {
+/** The last part can be missing: a replay does not have it. */
+export function sameAccount(a: string | undefined, b: string): boolean {
   const account = (id: string) => id.split("|").slice(0, 2).join("|").toLowerCase();
   return a !== undefined && account(a) === account(b);
 }

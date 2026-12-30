@@ -961,14 +961,14 @@ a.button.plain {
   font-weight: 400;
 }
 
-#replays {
+.replays {
   margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
 }
 
-#replays li button:not(.main) {
+.replays li button:not(.main) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -979,8 +979,68 @@ a.button.plain {
   text-align: left;
 }
 
-#replays .name {
+.replays .name {
   flex: 1 1 200px;
+}
+
+#progress {
+  width: min(760px, 100% - 32px);
+}
+
+#progress > * {
+  flex: none;
+}
+
+#progress-figures th {
+  text-align: left;
+}
+
+#progress-figures td,
+#progress-figures th:not(:first-child) {
+  text-align: right;
+}
+
+#progress-figures .line,
+#progress-figures th:last-child {
+  width: 236px;
+  position: relative;
+  text-align: left;
+}
+
+#progress-figures svg {
+  display: block;
+  overflow: visible;
+}
+
+#progress-figures polyline {
+  fill: none;
+  stroke: var(--heat);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+#progress-figures .average {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+#progress-figures .dot {
+  fill: var(--heat);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+#progress-figures .tip {
+  position: absolute;
+  bottom: calc(100% - 10px);
+  left: 8px;
+  z-index: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 #problem {

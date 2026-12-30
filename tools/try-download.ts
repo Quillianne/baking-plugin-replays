@@ -67,6 +67,11 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Try the download</titl
 const epic = new Epic();
 let link: Link | null = null;
 try {
+  // A code that cannot be right: the answer tells whether Epic listens at all.
+  report.step = "reach Epic";
+  const answer = await epic.link("0".repeat(32)).then(() => "", (error: unknown) => (error instanceof Refused ? error.code : String(error)));
+  report.reached = answer;
+  if (!answer.includes("oauth")) throw new Error("Epic does not listen");
   report.step = "sign in";
   link = await epic.link(await askCode());
   report.linkDays = days(link.refreshUntil);

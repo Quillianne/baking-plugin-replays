@@ -18,6 +18,8 @@ const GAME = "https://api.epicgames.dev/epic/oauth/v2";
 const LAUNCHER_CLIENT = "34a02cf8f4414e29b15921876da36f9a:daafbccc737745039dffe53d94fc76cf";
 const GAME_CLIENT = "xyza7891p5D7s9R6Gm6moTHWGloerp7B:Knh18du4NVlFs+3uQ+ZPpDCVto0WYf4yXP8+OcwVt1o";
 const FOR_GAME = { deployment_id: "da32ae9c12ae40e8a112c52e1f17f3ba", scope: "basic_profile" };
+/** Its servers turn away what does not say that it is the launcher. */
+const LAUNCHER_NAME = "UELauncher/11.0.1-14907503+++Portal+Release-Live Windows/10.0.19041.1.256.64bit";
 const TIMEOUT = 30_000;
 
 export interface Link {
@@ -178,7 +180,8 @@ function form(client: string, content: Record<string, string>): RequestInit {
 }
 
 async function ask(url: string, request: RequestInit): Promise<Fields> {
-  const response = await fetch(url, { ...request, signal: AbortSignal.timeout(TIMEOUT) });
+  const headers = { ...request.headers, "User-Agent": LAUNCHER_NAME };
+  const response = await fetch(url, { ...request, headers, signal: AbortSignal.timeout(TIMEOUT) });
   const answer: unknown = await response.json().catch(() => null);
   const fields = typeof answer === "object" && answer !== null ? (answer as Fields) : {};
   if (response.ok) return fields;

@@ -101,8 +101,8 @@ function sameAccount(one: string, other: string): boolean {
   return uid !== undefined && uid === other.toLowerCase().split("|")[1];
 }
 
-/** The game writes it with dashes, braces or neither. */
-function identifier(guid: string): string {
+/** The game writes them in several ways. */
+export function identifier(guid: string): string {
   return guid.replace(/[^0-9a-z]/gi, "").toUpperCase();
 }
 

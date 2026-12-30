@@ -18,7 +18,8 @@ replay of each match of Rocket League, and shows how it was played.
 - **From another PC**: the replays stay on the PC of the game. With this plugin on
   both, and once its user accepts, the page works from anywhere.
 
-The game only keeps the replays that the player saves.
+The game only keeps the replays that the player saves. An option gets the others: see
+[Automatic download](#automatic-download).
 
 ## What to know
 
@@ -37,6 +38,33 @@ then kept, for the last 1000 replays.
 
 An update of the game can prevent the full reading of its new replays for a while.
 Goals, score and statistics are at the start of the file, and still show.
+
+## Automatic download
+
+Off unless you turn it on in the settings of the page. A minute after you close the
+game, it gets the replays of your last matches, which the servers of the game keep for a
+short time: 20 matches at most. It does nothing while the game runs, since both cannot
+be connected at once.
+
+**This is not an official access.** It asks the servers as the game does, which the
+terms of Epic and Psyonix do not provide for. Nobody can promise that it is without risk
+for your account, and an update of the game may stop it for a while.
+
+There are two ways to link an Epic account, and none sees your password:
+
+| | Limited, the default | Lasting |
+| --- | --- | --- |
+| Signs in as | The game | The Epic launcher |
+| Reaches | The game | All that the launcher does, far beyond the game |
+| Ends | After 8 hours without BakingCore | After a year without use |
+
+BakingCore keeps the access locked with a key of the system. This does not stop a
+program that already runs as you. "Forget this account" ends it at Epic too.
+
+The replays go to a folder of the plugin, with a limit of size that you choose. Those
+that you saved in the game are never touched.
+
+This needs a version of BakingCore that keeps secrets, later than 0.2.0-beta.4.
 
 ## Use it from a plugin
 
@@ -85,6 +113,7 @@ With several bars, the page shows one at a time and the user chooses.
 | `src/camera.ts` | Whom the camera of a replay goes to |
 | `src/matching.ts` | Finds the replay of a match |
 | `src/desk.ts` | What the page shows |
+| `src/download` | The automatic download, apart from the rest |
 | `src/panel`, `web` | The page |
 
 A match is known by the identifier of the game when the file has it. Otherwise the
@@ -107,8 +136,12 @@ Without `BAKING`, the test with the app is skipped. To try the decoder on a file
 yours, `REPLAY=/path/to/file.replay npm test`: no replay is kept here, since they hold
 the names of players.
 
+`node tools/try-download.ts` tries the lasting link and the download with a real
+account, without the app, and ends the access after. Use an account that you can afford
+to lose.
+
 ## Licence
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). The decoder contains boxcars and subtr-actor,
-under the MIT licence, and the page the Barlow font, under the SIL Open Font License: see
+under the MIT licence, the download follows the work of [rlapi](https://github.com/dank/rlapi), and the page has the Barlow font, under the SIL Open Font License: see
 [`web/licenses`](web/licenses).

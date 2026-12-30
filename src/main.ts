@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BakingError, connect, type Caller } from "@bakingcore/sdk";
 import { Camera, type Me } from "./camera.ts";
+import { downloads } from "./download/index.ts";
 import { CONTRACT, THIS_PC, type Analysis, type Answer, type Clues, type Found, type Inputs, type ReplayInfo, type Settings } from "./contract.ts";
 import { decode } from "./decode.ts";
 import { Desk, problemOf } from "./desk.ts";
@@ -23,9 +24,13 @@ const READ_TIMEOUT = 30_000;
 const baking = await connect();
 const report = (error: Error) => baking.log.error(error.message);
 
-const folders = new ReplayFolders(gameFolders(await documentFolders()));
-const decoder = await WebAssembly.compile(await readFile(new URL("decoder.wasm", import.meta.url)));
 const data = process.env.BAKING_DATA;
+const downloaded = data ? join(data, "downloaded") : null;
+const folders = new ReplayFolders(
+  [...gameFolders(await documentFolders()), ...(downloaded ? [downloaded] : [])],
+  downloaded,
+);
+const decoder = await WebAssembly.compile(await readFile(new URL("decoder.wasm", import.meta.url)));
 const measurer = new Measurer(
   decoder,
   new URL("measurer.js", import.meta.url),
@@ -50,7 +55,7 @@ async function answer<T>(value: Promise<T>): Promise<Answer<T>> {
 }
 
 /** The same function of this plugin, on the PC of the game. */
-function there<T>(name: "list" | "read" | "find", input: object, source: string): Promise<T> {
+function there<T>(name: "list" | "read" | "find" | "path", input: object, source: string): Promise<T> {
   return callThere<T>(baking, `${CONTRACT}/${name}Here`, input, source, READ_TIMEOUT);
 }
 
@@ -137,6 +142,13 @@ function handle<Name extends keyof Inputs>(
   baking.handle<Inputs[Name]>(`${CONTRACT}/${name}`, action);
 }
 
+/** Of a replay that is not in the folder of the game. */
+async function pathOf(source: string, name: string): Promise<string | null> {
+  if (source === THIS_PC) return downloaded && folders.pathIn(downloaded, name);
+  // The plugin there may be older, and then has no such replay.
+  return there<string | null>("path", { name }, source).catch(() => null);
+}
+
 // Asked by this plugin on another PC, or by any plugin there that may use this one.
 baking.handle(`${CONTRACT}/listHere`, () => shelf.list());
 baking.handle<{ name: string; quick?: boolean }>(`${CONTRACT}/readHere`, ({ name, quick }) =>
@@ -145,6 +157,8 @@ baking.handle<{ name: string; quick?: boolean }>(`${CONTRACT}/readHere`, ({ name
 baking.handle<{ match: Clues; answers: Answers | null }>(`${CONTRACT}/findHere`, (input) =>
   shelf.find(input.match, input.answers),
 );
+
+baking.handle<{ name: string }>(`${CONTRACT}/pathHere`, ({ name }) => pathOf(THIS_PC, name));
 
 handle("list", (input) => list(input?.source ?? THIS_PC));
 handle("read", ({ source = THIS_PC, name, quick }) => read(source, name, quick));
@@ -165,8 +179,9 @@ handle("propose", async ({ source }) => {
 });
 handle("open", async ({ source = THIS_PC, name, evenPlaying = false }) => {
   if (!evenPlaying && desk.isPlaying(source)) return { opened: false, playing: true, problem: null };
-  // Its name is enough for the game, which finds the file by itself.
-  const Data = { FileName: name };
+  // Its name is enough for the game, which finds the file by itself in its own folder.
+  const path = await pathOf(source, name);
+  const Data = path ? { Path: path } : { FileName: name };
   const sent = await answer(baking.game.send({ Command: "LoadReplay", Data }, source));
   if (sent.problem === null) camera.opens(source, name);
   return { opened: sent.problem === null, playing: false, problem: sent.problem };
@@ -209,4 +224,5 @@ setInterval(() => {
   for (const { source, match, replay } of desk.games()) camera.follow(source, match, replay);
 }, CAMERA_EVERY);
 setInterval(() => void desk.retry().catch(report), RETRY_EVERY);
+if (downloaded) await downloads(baking, downloaded, () => shelf.identifiers());
 await baking.ready();

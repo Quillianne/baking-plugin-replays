@@ -9,7 +9,7 @@
 import { execFile } from "node:child_process";
 import { open, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join, win32 } from "node:path";
+import { basename, dirname, join, win32 } from "node:path";
 import { promisify } from "node:util";
 import { PREFIX_BYTES, parseHeader, type ReplayHeader } from "./header.ts";
 
@@ -63,11 +63,14 @@ async function chosenDocuments(): Promise<string[]> {
 
 export class ReplayFolders {
   readonly #folders: string[];
+  readonly #downloaded: string | null;
   /** Headers already read, by path, with the date of the file. */
   readonly #known = new Map<string, SavedReplay>();
 
-  constructor(folders: string[]) {
+  /** `downloaded` is the one, if any, whose files have the date of their match. */
+  constructor(folders: string[], downloaded: string | null = null) {
     this.#folders = folders;
+    this.#downloaded = downloaded;
   }
 
   /** The most recent replays first. Folders that do not exist are skipped. */
@@ -87,6 +90,18 @@ export class ReplayFolders {
     const wanted = nameOf(name).toLowerCase();
     const file = (await this.#files()).find(({ path }) => nameOf(path).toLowerCase() === wanted);
     return file ? this.#read(file) : null;
+  }
+
+  /** The path of a replay, only when it is in this folder. */
+  async pathIn(folder: string, name: string): Promise<string | null> {
+    const real = await realpath(folder).catch(() => null);
+    const path = (await this.find(name))?.path;
+    return real && path && dirname(path) === real ? path : null;
+  }
+
+  async #isDownloaded(path: string): Promise<boolean> {
+    if (this.#downloaded === null) return false;
+    return dirname(path) === (await realpath(this.#downloaded).catch(() => null));
   }
 
   async contents({ path }: SavedReplay): Promise<Buffer> {
@@ -115,6 +130,8 @@ export class ReplayFolders {
     }
     // A replay that this cannot read may still open in the game.
     const header = await readHeader(path).catch(() => null);
+    // The servers write their own time in the replay, without its zone.
+    if (header && (await this.#isDownloaded(path))) header.playedAt = savedAt;
     const replay = { name: nameOf(path), path, savedAt, header };
     // It may still be being written.
     if (header) this.#known.set(path, replay);

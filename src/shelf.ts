@@ -5,7 +5,7 @@ import type { Analysis, Clues, Found, ReplayInfo } from "./contract.ts";
 import type { Decoded } from "./decode.ts";
 import type { ReplayFolders, SavedReplay } from "./folders.ts";
 import type { ReplayHeader } from "./header.ts";
-import { find, info, type Answers } from "./matching.ts";
+import { find, identifier, info, type Answers } from "./matching.ts";
 import { waiting, withMeasures, type Measurer } from "./measure.ts";
 
 /** What the page offers, and what one searches in. */
@@ -41,6 +41,12 @@ export class Shelf {
 
   async list(): Promise<ReplayInfo[]> {
     return (await this.#folders.list(LISTED)).map(info);
+  }
+
+  /** Of the matches whose replay is here. */
+  async identifiers(): Promise<Set<string>> {
+    const replays = await this.#folders.list(SEARCHED);
+    return new Set(replays.flatMap(({ header }) => (header?.guid ? [identifier(header.guid)] : [])));
   }
 
   async find(match: Clues, answers: Answers | null): Promise<Found> {

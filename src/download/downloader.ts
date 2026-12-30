@@ -70,6 +70,8 @@ export interface Tools {
   gameFolder: () => Promise<string | null>;
   /** The names of the replays that this put there. */
   placed: (names: string[]) => void;
+  /** The user signed in to this account, now or before. */
+  linked: (account: string) => void;
   changed: () => void;
   warn: (message: string) => void;
   /** Before asking again after a refusal. */
@@ -407,7 +409,10 @@ export class Downloader {
 
   async #load(): Promise<Link | null> {
     const text = this.#link ? null : await this.#tools.secrets.get(SECRET);
-    return this.#link ?? (text === null ? null : (JSON.parse(text) as Link));
+    if (text === null) return this.#link;
+    const link = JSON.parse(text) as Link;
+    this.#tools.linked(link.account);
+    return link;
   }
 
   async #fresh(): Promise<Link> {
@@ -422,6 +427,7 @@ export class Downloader {
   async #remember(link: Link): Promise<void> {
     this.#link = link;
     this.#kept.linked = link.kind;
+    this.#tools.linked(link.account);
     await this.#tools.secrets.set(SECRET, JSON.stringify(link));
   }
 

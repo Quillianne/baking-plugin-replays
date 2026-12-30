@@ -16,6 +16,9 @@ replay of each match of Rocket League, and shows how it was played.
   how they change, and the last 5 beside those before. From the replays that you have.
 - **Camera**: a replay starts on you when you are in it, even if you open it from the
   menus of the game. A setting also goes to the player of each moment.
+- **Your accounts**: "That's me", on the page of a player, adds the account of a console
+  to yours in BakingCore. Its matches then count in Progression. This needs BakingCore
+  0.2.0-beta.7 or later.
 - **For other plugins**: which replay goes with a match, and what happens in it.
 - **From another PC**: the replays stay on the PC of the game. With this plugin on
   both, and once its user accepts, the page works from anywhere.

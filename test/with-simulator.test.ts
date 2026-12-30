@@ -9,12 +9,15 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Baking } from "@bakingcore/sdk";
-import type { Analysis, Answer, Figures, Progress, ReplayInfo, Shown } from "../src/contract.ts";
+import type { Analysis, Answer, Figures, MatchPlayer, Progress, ReplayInfo, Shown } from "../src/contract.ts";
 import { replayBytes } from "./replay-bytes.ts";
 
 const program = process.env.BAKING;
 const options = { skip: program ? false : "set BAKING to the path of `baking`", timeout: 30_000 };
 const plugin = fileURLToPath(new URL("..", import.meta.url));
+
+/** The user, on their console. */
+const CONSOLE = { name: "Brioche", account: "PS4|123", team: 0, bot: false, score: 0, goals: 1, assists: 0, saves: 0, shots: 0 };
 
 test("follows the match, and reads the replays that the game saved", options, async (context) => {
   assert.ok(program);
@@ -22,7 +25,7 @@ test("follows the match, and reads the replays that the game saved", options, as
   const demos = join(home, "Documents", "My Games", "Rocket League", "TAGame", "Demos");
   await mkdir(demos, { recursive: true });
   const goals = [{ frame: 1500, player: "Brioche", team: 0 }];
-  await writeFile(join(demos, "ABC.replay"), replayBytes({ title: "Final", goals }));
+  await writeFile(join(demos, "ABC.replay"), replayBytes({ title: "Final", goals, players: [CONSOLE] }));
 
   const app = spawn(program, ["dev", plugin, "--scenario", "player", "--speed", "5", "--port", "4821"], {
     env: { ...process.env, HOME: home, USERPROFILE: home, OneDrive: "" },
@@ -64,6 +67,16 @@ test("follows the match, and reads the replays that the game saved", options, as
   // As another PC asks. The simulated user has played no match that is saved here.
   const progress = await baking.call<Progress>("baking.replays@1/progressHere");
   assert.deepEqual(progress.matches, []);
+  // Unless BakingCore is older, the user can say who they are. `baking dev` confirms it.
+  const players = () => baking.call<MatchPlayer[] | null>("baking.replays@1/matchPlayers", { name: "ABC" });
+  const before = await players();
+  if (before !== null) {
+    assert.deepEqual(before, [{ name: "Brioche", team: 0, isMe: false }]);
+    await baking.call("baking.replays@1/thatIsMe", { name: "ABC", player: "Brioche", team: 0 });
+    while (!(await players())?.[0]?.isMe) await new Promise((resolve) => setTimeout(resolve, 50));
+    const { matches } = await baking.call<Progress>("baking.replays@1/progressHere");
+    assert.deepEqual(matches.map(({ player }) => player.name), ["Brioche"]);
+  }
   // The player is in a match, which is not left without asking.
   const open = await baking.call("baking.replays@1/open", { name: "ABC" });
   assert.deepEqual(open, { opened: false, playing: true, problem: null });

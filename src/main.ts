@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BakingError, connect, type Caller } from "@bakingcore/sdk";
+import { ACCOUNTS, Accounts, type List } from "./accounts.ts";
 import { Camera, type Me } from "./camera.ts";
 import { downloads } from "./download/index.ts";
 import { CONTRACT, THIS_PC, type Analysis, type Answer, type Clues, type Found, type Inputs, type Progress, type ReplayInfo, type Settings } from "./contract.ts";
@@ -11,6 +12,7 @@ import { keysOf, press } from "./keys.ts";
 import type { Answers } from "./matching.ts";
 import { Measurer } from "./measure.ts";
 import { Codes, callThere, openPage, propose } from "./newer.ts";
+import { ownHandler } from "./own.ts";
 import { Progression } from "./progress.ts";
 import { Shelf } from "./shelf.ts";
 import { uploads } from "./upload/index.ts";
@@ -19,6 +21,9 @@ import { uploads } from "./upload/index.ts";
 const PUBLISH_EVERY = 1_000;
 const KEYS_EVERY = 250;
 const CAMERA_EVERY = 200;
+const NAMES_EVERY = 60_000;
+/** Where an account is looked for. */
+const SEARCHED = 1_000;
 /** While the user of another PC is asked, and while it is away. */
 const RETRY_EVERY = 3_000;
 const READ_TIMEOUT = 30_000;
@@ -92,6 +97,19 @@ function publishSettings(): void {
     .publish(`${CONTRACT}/settings`, { ...camera.settings, knowsMe: camera.knowsMe })
     .catch(report);
 }
+
+const accounts = new Accounts({
+  call: (name, account) => baking.call(`${ACCOUNTS}/${name}`, account),
+  own: () => camera.accounts,
+  replays: () => folders.list(SEARCHED),
+  replay: (name) => folders.find(name),
+  changed: (mine) => {
+    camera.give(mine);
+    void accounts.name().catch(report);
+  },
+  warn: (message) => baking.log.warn(message),
+});
+baking.watch<List>(`${ACCOUNTS}/list`, (list) => void accounts.receive(list).catch(report));
 
 const desk = new Desk({
   send: (command, source) => baking.game.send(command, source),
@@ -233,6 +251,10 @@ handle("configure", async (changes) => {
 });
 handle("pressKey", ({ key }) => press(desk, key));
 
+const own = ownHandler(baking);
+own("matchPlayers", ({ name }) => accounts.playersOf(name));
+own("thatIsMe", ({ name, player, team }) => accounts.propose(name, { name: player, team }));
+
 await baking.publish(`${CONTRACT}/shown`, desk.shown);
 await baking.publish(`${CONTRACT}/cameraPut`, null);
 publishKeys();
@@ -256,12 +278,15 @@ setInterval(publishFigures, PUBLISH_EVERY);
 setInterval(() => {
   for (const { source, match, replay } of desk.games()) camera.follow(source, match, replay);
 }, CAMERA_EVERY);
+// The replay that has the name may come later.
+setInterval(() => void accounts.name().catch(report), NAMES_EVERY);
 setInterval(() => void desk.retry().catch(report), RETRY_EVERY);
 if (downloaded) {
   await downloads(baking, downloaded, {
     saved: () => shelf.identifiers(),
     doubles: () => shelf.doubles(),
     gameFolder: () => lastUsed(ofGame),
+    linked: (account) => void accounts.linked(account).catch(report),
     placed: (names) => (folders.dated = new Set(names.map((name) => name.toLowerCase()))),
   });
 }

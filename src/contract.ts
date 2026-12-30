@@ -293,7 +293,7 @@ export interface ReplayInfo {
 
 /** The last matches of the user, from the replays of a PC. */
 export interface Progress {
-  /** The user is known once they have played with this plugin on that PC. */
+  /** An account of the user of that PC is known. */
   knowsMe: boolean;
   /** Some `measures` are still being worked out: ask again. */
   measuring: boolean;
@@ -312,6 +312,14 @@ export interface ProgressMatch {
   score: [number, number];
   /** The user. */
   player: Result;
+}
+
+/** A player of a replay of this PC, who has an account. */
+export interface MatchPlayer {
+  name: string;
+  team: number | null;
+  /** The account is one of the user. */
+  isMe: boolean;
 }
 
 /** What is known of a match, to find its replay. */
@@ -401,6 +409,10 @@ export interface Inputs {
   canKeep: { name: string };
   keepInGame: { name: string };
   /** Only for the page of this plugin too. An empty `key` forgets it. */
+  /** Of a replay of this PC. Null when BakingCore does not keep the accounts of the user. */
+  matchPlayers: { name: string };
+  /** The user is this player. BakingCore asks them to confirm. */
+  thatIsMe: { name: string; player: string; team: number | null };
   setUpload: { enabled?: boolean; visibility?: UploadState["visibility"]; key?: string };
   upload: { name: string };
 }

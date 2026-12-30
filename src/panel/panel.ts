@@ -16,6 +16,7 @@ import { LEAD } from "../lead.ts";
 import { EVENT_KINDS, PLAY_KINDS, highlights, isPlay, items, type Item, type ItemKind } from "./items.ts";
 import { BOTH, WHOLE, colorOf, drawHeat, type Period } from "./map.ts";
 import { clockText, create, find, option, teamColor, update } from "./page.ts";
+import { prepareMe } from "./me.ts";
 import { THEMES, playersOf, showCard, showTable, themesOf, type Sorting, type Theme } from "./players.ts";
 import { showTeams } from "./teams.ts";
 import { followDownload } from "./download.ts";
@@ -447,6 +448,7 @@ function showPlayers(): void {
   if (!player) opened = "";
   find("players-card").hidden = player !== undefined || !current;
   find("player-card").hidden = !player;
+  me.show(player ?? null);
   if (player) {
     showCard({ name: find("player-name"), counts: find("player-counts"), figures: find("player-figures") }, player, players);
     find("player-figures-card").hidden = find("player-figures").childElementCount === 0;
@@ -519,6 +521,7 @@ function show(next: Shown): void {
     lastSeen = last?.id ?? null;
   }
   follow(source);
+  me.follow(next);
   showUpload(next);
   showDownload(next);
 
@@ -721,7 +724,12 @@ baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings)
   find("start-on-me-note").textContent = settings.knowsMe ? text.startOnMeNote : text.unknownMe;
 });
 
-prepareProgress(call, () => ({ source: shown?.source ?? THIS_PC, pc: shown?.pc || text.otherPc }));
+const me = prepareMe(baking, call);
+prepareProgress(call, () => ({
+  source: shown?.source ?? THIS_PC,
+  pc: shown?.pc || text.otherPc,
+  canTell: me.isKept,
+}));
 const showDownload = followDownload(baking, call);
 const showUpload = followUpload(baking, call);
 

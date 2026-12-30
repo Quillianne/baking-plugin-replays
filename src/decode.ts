@@ -16,6 +16,8 @@ export interface Decoded {
   events: { frame: number; kind: string; player: number | null; other?: number }[];
   /** In seconds, while the ball was in play. For each team when there are two. */
   playSeconds: number;
+  /** The frames of each of these times: the first one, then the one after the last. */
+  play: [number, number][];
   possession: [number, number];
   territory: [number, number];
   /** Six numbers for each frame: the place of the ball, then its speed. */

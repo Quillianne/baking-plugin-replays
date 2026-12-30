@@ -139,6 +139,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut hit = false;
     let mut last_team: Option<usize> = None;
     let mut play_seconds = 0.0;
+    let mut play: Vec<[usize; 2]> = Vec::new();
     let mut possession = [0.0_f32; 2];
     let mut territory = [0.0_f32; 2];
     let mut events = Vec::new();
@@ -300,6 +301,10 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         ball_track.push(ball_state);
         if in_play {
             play_seconds += frame.delta;
+            match play.last_mut() {
+                Some([_, end]) if *end == at => *end = at + 1,
+                _ => play.push([at, at + 1]),
+            }
             if let (true, Some(team)) = (hit, last_team) {
                 possession[team] += frame.delta;
             }
@@ -346,6 +351,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
             "players": known,
             "events": events,
             "playSeconds": play_seconds,
+            "play": play,
             "possession": possession,
             "territory": territory,
         }),

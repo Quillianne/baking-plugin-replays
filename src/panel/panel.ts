@@ -542,7 +542,7 @@ function show(next: Shown): void {
   const title = analysis?.title ?? name;
   find("subtitle").textContent = [title, state[kind], pc].filter(Boolean).join(" · ");
   find("follow").hidden = !next.chosen;
-  find("score").hidden = !analysis;
+  find("column").hidden = !analysis || said !== null;
   if (!analysis) return;
 
   find("blue").textContent = String(analysis.score[0]);

@@ -8,161 +8,167 @@
     <script type="module" src="panel.js"></script>
   </head>
   <body>
-    <header>
-      <div>
-        <h1 data-text="title"></h1>
-        <p id="subtitle" class="soft"></p>
+    <aside id="column" hidden>
+      <div class="team first">
+        <h2 class="tall" data-text="blue"></h2>
+        <output id="blue"></output>
       </div>
-      <p id="score" hidden>
-        <span class="blue"><span data-text="blue"></span> <span id="blue"></span></span>
-        <span class="orange"><span id="orange"></span> <span data-text="orange"></span></span>
-      </p>
-      <div class="buttons">
-        <a id="sent" class="button plain" target="_blank" rel="noreferrer" hidden></a>
-        <button id="send" hidden></button>
-        <button id="keep" hidden></button>
-        <button id="follow" data-text="follow" hidden></button>
-        <button id="open-progress" data-text="progression"></button>
-        <button id="choose" data-text="choose"></button>
-        <button id="settings" data-text="settings"></button>
+      <div class="team second">
+        <h2 class="tall" data-text="orange"></h2>
+        <output id="orange"></output>
       </div>
-    </header>
-
-    <section id="toolbar" class="card" hidden>
-      <select id="toolbars" hidden></select>
-      <div id="bar"></div>
-    </section>
-
-    <section id="notice" class="card" aria-live="polite" hidden>
-      <h2 id="notice-title"></h2>
-      <p id="notice-text" class="soft"></p>
-      <div><button id="propose" class="main" data-text="propose"></button></div>
-    </section>
-
-    <p id="download-notice" class="card" hidden></p>
-    <main id="content" hidden>
-      <section id="timeline-card" class="card" aria-labelledby="moment-name">
-        <div class="row">
-          <strong id="moment-time"></strong>
-          <span id="moment-name" aria-live="polite"></span>
-          <span id="moment-tags"></span>
-          <div class="buttons">
-            <button id="open" class="main" data-text="open"></button>
-            <button id="previous" data-text="previous"></button>
-            <button id="next" data-text="next"></button>
-          </div>
-        </div>
-        <div id="timeline">
-          <input id="cursor" type="range" min="0" step="0.2" />
-          <div id="marks"></div>
-        </div>
-        <span id="timeline-note" class="soft small"></span>
-      </section>
-
       <nav id="tabs">
         <button id="tab-summary" data-text="summary"></button>
         <button id="tab-players" data-text="players"></button>
         <button id="tab-moments" data-text="moments"></button>
         <button id="tab-field" data-text="fieldPart"></button>
       </nav>
+    </aside>
 
-      <div id="part-summary" class="columns">
-        <section class="card wide" id="teams-card">
-          <h2 data-text="teams"></h2>
-          <dl id="teams"></dl>
-          <p id="teams-note" class="soft small"></p>
-        </section>
-        <section class="card narrow" id="highlights-card">
-          <h2 data-text="highlights"></h2>
-          <ol id="highlights" class="list"></ol>
-        </section>
-      </div>
-
-      <div id="part-players" hidden>
-        <section class="card" id="players-card">
-          <div id="themes" class="chips"></div>
-          <div class="scroll"><table id="players"></table></div>
-          <p id="players-note" class="soft small"></p>
-        </section>
-        <section id="player-card" aria-labelledby="player-name" hidden>
-          <div class="row">
-            <div class="row">
-              <button id="all-players" data-text="allPlayers"></button>
-              <h2 id="player-name"></h2>
-              <button id="that-is-me" data-text="thatIsMe" hidden></button>
-              <span id="me-note" class="soft small" role="status"></span>
-            </div>
-            <div id="player-counts"></div>
-          </div>
-          <div class="columns">
-            <div class="card half" id="player-figures-card">
-              <div id="player-figures"></div>
-              <p class="soft small" data-text="averageNote"></p>
-            </div>
-            <div class="half">
-              <section class="card" id="player-map">
-                <h2 data-text="whereTheyPlayed"></h2>
-                <div class="field" role="img">
-                  <canvas id="player-heat" class="heat" width="960" height="656"></canvas>
-                  <svg viewBox="0 0 120 82" aria-hidden="true"><use href="#lines" /></svg>
-                </div>
-              </section>
-              <section class="card">
-                <h2 data-text="theirMoments"></h2>
-                <ol id="player-moments" class="list short"></ol>
-              </section>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <section id="part-moments" class="card" hidden>
-        <div class="row">
-          <div id="kinds" class="chips" role="group"></div>
-          <label><span data-text="player"></span> <select id="only"></select></label>
+    <main>
+      <header class="head">
+        <h1 data-text="title"></h1>
+        <p id="subtitle" class="soft"></p>
+        <div class="buttons">
+          <a id="sent" class="button" target="_blank" rel="noreferrer" hidden></a>
+          <button id="send" hidden></button>
+          <button id="keep" hidden></button>
+          <button id="follow" data-text="follow" hidden></button>
+          <button id="open-progress" data-text="progression"></button>
+          <button id="choose" data-text="choose"></button>
+          <button id="settings" data-text="settings"></button>
         </div>
-        <p class="soft small" data-text="filtersNote"></p>
-        <ol id="moments" class="list"></ol>
-        <p id="no-moment" class="soft" data-text="noneListed" hidden></p>
+      </header>
+
+      <section id="toolbar" class="card" hidden>
+        <select id="toolbars" hidden></select>
+        <div id="bar"></div>
       </section>
 
-      <div id="part-field" class="columns" hidden>
-        <section id="map-card" class="card wide">
+      <section id="notice" class="card" aria-live="polite" hidden>
+        <h2 id="notice-title"></h2>
+        <p id="notice-text" class="soft"></p>
+        <div><button id="propose" class="main" data-text="propose"></button></div>
+      </section>
+
+      <p id="download-notice" class="card" hidden></p>
+      <div id="content" hidden>
+        <section id="timeline-card" class="card" aria-labelledby="moment-name">
           <div class="row">
-            <h2 id="map-title"></h2>
-            <div id="map-choices">
-              <select id="map-of"></select>
-              <select id="map-time"></select>
+            <strong id="moment-time"></strong>
+            <span id="moment-name" aria-live="polite"></span>
+            <span id="moment-tags"></span>
+            <div class="buttons">
+              <button id="open" class="main" data-text="open"></button>
+              <button id="previous" data-text="previous"></button>
+              <button id="next" data-text="next"></button>
             </div>
           </div>
-          <div id="field" class="field" role="img">
-            <canvas id="heat" class="heat" width="960" height="656"></canvas>
-            <svg viewBox="0 0 120 82" aria-hidden="true">
-              <g id="touches"></g>
-              <g id="lines">
-                <path
-                  d="M20.3 .5H99.7L111.2 12V32H119.5V50H111.2V70L99.7 81.5H20.3L8.8 70V50H.5V32H8.8V12Z M60 .5V81.5"
-                />
-                <circle cx="60" cy="41" r="9" />
-              </g>
-            </svg>
+          <div id="timeline">
+            <input id="cursor" type="range" min="0" step="0.2" />
+            <div id="marks"></div>
           </div>
-          <div id="map-scale" class="soft small">
+          <span id="timeline-note" class="soft small"></span>
+        </section>
+
+        <div id="part-summary" class="columns">
+          <section class="card wide" id="teams-card">
+            <h2 data-text="teams"></h2>
+            <dl id="teams"></dl>
+            <p id="teams-note" class="soft small"></p>
+          </section>
+          <section class="card narrow" id="highlights-card">
+            <h2 data-text="highlights"></h2>
+            <ol id="highlights" class="list"></ol>
+          </section>
+        </div>
+
+        <div id="part-players" hidden>
+          <section class="card" id="players-card">
+            <div id="themes" class="chips"></div>
+            <div class="scroll"><table id="players"></table></div>
+            <p id="players-note" class="soft small"></p>
+          </section>
+          <section id="player-card" aria-labelledby="player-name" hidden>
+            <div class="row">
+              <div class="row">
+                <button id="all-players" data-text="allPlayers"></button>
+                <h2 id="player-name" class="tall"></h2>
+                <button id="that-is-me" data-text="thatIsMe" hidden></button>
+                <span id="me-note" class="soft small" role="status"></span>
+              </div>
+              <div id="player-counts"></div>
+            </div>
+            <div class="columns">
+              <div class="card half" id="player-figures-card">
+                <div id="player-figures"></div>
+                <p class="soft small" data-text="averageNote"></p>
+              </div>
+              <div class="half">
+                <section class="card" id="player-map">
+                  <h2 data-text="whereTheyPlayed"></h2>
+                  <div class="field" role="img">
+                    <canvas id="player-heat" class="heat" width="960" height="656"></canvas>
+                    <svg viewBox="0 0 120 82" aria-hidden="true"><use href="#lines" /></svg>
+                  </div>
+                </section>
+                <section class="card">
+                  <h2 data-text="theirMoments"></h2>
+                  <ol id="player-moments" class="list short"></ol>
+                </section>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section id="part-moments" class="card" hidden>
+          <div class="row">
+            <div id="kinds" class="chips" role="group"></div>
+            <label><span data-text="player"></span> <select id="only"></select></label>
           </div>
-          <p id="map-note" class="soft small"></p>
+          <p class="soft small" data-text="filtersNote"></p>
+          <ol id="moments" class="list"></ol>
+          <p id="no-moment" class="soft" data-text="noneListed" hidden></p>
         </section>
-        <section class="card narrow" id="nets-card">
-          <h2 data-text="nets"></h2>
-          <figure>
-            <figcaption class="orange" data-text="orangeNet"></figcaption>
-            <div class="net"><div id="net-1"></div></div>
-          </figure>
-          <figure>
-            <figcaption class="blue" data-text="blueNet"></figcaption>
-            <div class="net"><div id="net-0"></div></div>
-          </figure>
-          <p id="nets-note" class="soft small"></p>
-        </section>
+
+        <div id="part-field" class="columns" hidden>
+          <section id="map-card" class="card wide">
+            <div class="row">
+              <h2 id="map-title"></h2>
+              <div id="map-choices">
+                <select id="map-of"></select>
+                <select id="map-time"></select>
+              </div>
+            </div>
+            <div id="field" class="field" role="img">
+              <canvas id="heat" class="heat" width="960" height="656"></canvas>
+              <svg viewBox="0 0 120 82" aria-hidden="true">
+                <g id="touches"></g>
+                <g id="lines">
+                  <path
+                    d="M20.3 .5H99.7L111.2 12V32H119.5V50H111.2V70L99.7 81.5H20.3L8.8 70V50H.5V32H8.8V12Z M60 .5V81.5"
+                  />
+                  <circle cx="60" cy="41" r="9" />
+                </g>
+              </svg>
+            </div>
+            <div id="map-scale" class="soft small">
+            </div>
+            <p id="map-note" class="soft small"></p>
+          </section>
+          <section class="card narrow" id="nets-card">
+            <h2 data-text="nets"></h2>
+            <figure>
+              <figcaption class="orange" data-text="orangeNet"></figcaption>
+              <div class="net"><div id="net-1"></div></div>
+            </figure>
+            <figure>
+              <figcaption class="blue" data-text="blueNet"></figcaption>
+              <div class="net"><div id="net-0"></div></div>
+            </figure>
+            <p id="nets-note" class="soft small"></p>
+          </section>
+        </div>
       </div>
     </main>
 
@@ -170,7 +176,7 @@
 
     <dialog id="picker" aria-labelledby="picker-title">
       <div class="row">
-        <h2 id="picker-title" data-text="choose"></h2>
+        <h2 id="picker-title" class="tall" data-text="choose"></h2>
         <button id="close" data-text="close"></button>
       </div>
       <label id="pcs-label" hidden><span data-text="on"></span> <select id="pcs"></select></label>
@@ -181,7 +187,7 @@
 
     <dialog id="progress" aria-labelledby="progress-title">
       <div class="row">
-        <h2 id="progress-title" data-text="progression"></h2>
+        <h2 id="progress-title" class="tall" data-text="progression"></h2>
         <button id="progress-close" data-text="close"></button>
       </div>
       <div class="row">
@@ -196,7 +202,7 @@
 
     <dialog id="camera" aria-labelledby="camera-title">
       <div class="row">
-        <h2 id="camera-title" data-text="settings"></h2>
+        <h2 id="camera-title" class="tall" data-text="settings"></h2>
         <button id="camera-close" data-text="close"></button>
       </div>
       <p class="soft small" data-text="settingsNote"></p>
@@ -221,7 +227,7 @@
     </dialog>
 
     <dialog id="confirm" aria-labelledby="confirm-title">
-      <h2 id="confirm-title" data-text="leaveMatch"></h2>
+      <h2 id="confirm-title" class="tall" data-text="leaveMatch"></h2>
       <p class="soft" data-text="leaveMatchText"></p>
       <div class="buttons">
         <button id="confirm-no" data-text="cancel"></button>

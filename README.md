@@ -9,7 +9,8 @@ replay of each match of Rocket League, and shows how it was played.
   - **Players**: score, boost, moves and place of each one, in tables that sort. A
     click on a player opens their own page, beside the average of the match.
   - **Moments**: goals and how they came, saves, shots, crossbars, demolitions,
-    kick-offs, duels and passes, by kind and by player.
+    kick-offs, duels and passes, by kind and by player. Each at the time that the
+    clock of the match showed, such as 4:06, or +0:32 in overtime.
   - **Field**: a map, and both goals from the front with where each ball went in, or
     was going in when someone stopped it.
 - **Progression**: your figures in your last 20 matches of a mode, with their average,

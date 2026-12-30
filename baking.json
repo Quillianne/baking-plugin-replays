@@ -1,7 +1,7 @@
 {
   "id": "baking.replays",
   "name": "Replays",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "api": 2,
   "description": "Finds the replay of each match, and shows how it was played.",
   "author": "Quillianne",
@@ -11,7 +11,7 @@
     "programs": "On Windows, asks `reg` where your documents are, since the game saves its replays there."
   },
   "logic": { "node": "dist/main.js" },
-  "files": ["dist/decoder.wasm"],
+  "files": ["dist/decoder.wasm", "dist/measurer.js"],
   "web": "dist/web",
   "pages": {
     "analysis": { "kind": "panel", "title": { "en": "Analysis", "fr": "Analyse" }, "file": "index.html" }

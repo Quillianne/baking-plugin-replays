@@ -15,8 +15,8 @@ const [code] = await once(cargo, "exit");
 if (code !== 0) throw new Error("the decoder could not be built: is Rust installed?");
 
 const logic = {
-  entryPoints: ["src/main.ts"],
-  outfile: "dist/main.js",
+  entryPoints: ["src/main.ts", "src/measurer.ts"],
+  outdir: "dist",
   bundle: true,
   platform: "node",
   format: "esm",

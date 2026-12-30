@@ -30,6 +30,25 @@ export interface Happening {
   /** A save that the game calls epic. */
   epic: boolean;
   spot: Spot | null;
+  /** How a goal came, once it is worked out. */
+  tags?: Tag[];
+}
+
+/** `pressure`: after a long time in that half. `highBall`: far above the ground. */
+export type Tag = "kickoff" | "counterAttack" | "pressure" | "pass" | "highBall" | "longDistance" | "emptyNet";
+
+/** What happens between the events, only told from a whole replay. */
+export interface Play {
+  /** Not one of those of the events. */
+  id: number;
+  kind: "kickoff" | "duel" | "pass";
+  seconds: number;
+  /** The first at the ball for a kick-off, who won a duel, or who made a pass. */
+  player: string | null;
+  /** That got the ball, or `null` when nobody won. */
+  team: number | null;
+  /** The opponent of a duel, or who received the pass. */
+  other: string | null;
 }
 
 /** What happened in one attack, to go to it once. */
@@ -56,6 +75,47 @@ export interface Result {
   /** What `Figures` says of them. Missing from what was kept before. */
   boost?: number | null;
   speed?: number | null;
+  /** Only from a whole replay. Missing until it is worked out, see `Analysis.measuring`. */
+  measures?: Measures | null;
+}
+
+/**
+ * What a player did in a replay, while the ball was in play. The parts go from 0 to 1,
+ * and are `null` when there is nothing to divide.
+ */
+export interface Measures {
+  /** With a car. */
+  seconds: number;
+  /** Points of the gauge: 100 is a full tank. */
+  boost: number;
+  collected: number;
+  /** Collected in the other half. */
+  stolen: number;
+  bigPads: number;
+  smallPads: number;
+  /** Seconds with an empty gauge, then with a full one. */
+  empty: number;
+  full: number;
+  /** In km/h, then in metres. */
+  speed: number;
+  distance: number;
+  /** Parts of the time. The last three add up to 1. */
+  supersonic: number | null;
+  ground: number | null;
+  lowAir: number | null;
+  highAir: number | null;
+  behindBall: number | null;
+  /** First, second or third man: parts of the time when the team has these roles. */
+  first: number | null;
+  second: number | null;
+  third: number | null;
+  /** Two opponents who touch the ball at nearly the same time. */
+  duels: number;
+  duelsWon: number;
+  /** Passes that a teammate received. */
+  passes: number;
+  /** Goals that its chances were worth, only for two against two. */
+  expected: number | null;
 }
 
 /** Unknown values are `null`. */
@@ -145,6 +205,18 @@ export interface Analysis {
   presence: Presence[];
   /** The whole file was read, and not only what it says at its start. */
   complete: boolean;
+  /** In the order of time. Missing until it is worked out, like the `measures`. */
+  plays?: Play[];
+  /**
+   * Goals that the chances of each team were worth, blue then orange. An estimate, only
+   * known for two against two.
+   */
+  expected?: [number, number] | null;
+  /**
+   * The boost, the speed and the `measures` are still being worked out: `read` again
+   * without `quick`.
+   */
+  measuring?: boolean;
 }
 
 export interface ReplayInfo {
@@ -220,7 +292,7 @@ export interface Toolbar {
 
 export interface Inputs {
   list: { source?: string };
-  read: { source?: string; name: string };
+  read: { source?: string; name: string; quick?: boolean };
   find: { source?: string; match: Clues };
   answer: { key: string; name: string; yes: boolean };
   propose: { source: string };

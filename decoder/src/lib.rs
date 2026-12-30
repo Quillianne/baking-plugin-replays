@@ -2,10 +2,14 @@
 //! [boxcars](https://docs.rs/boxcars), so that the plugin only has to look at
 //! positions and names.
 
+mod measure;
+
 use std::collections::HashMap;
 
 use boxcars::{Attribute, ParserBuilder};
 use serde_json::{Value, json};
+
+pub use measure::measure;
 
 /// Counters of a player, which the game repeats now and then.
 const COUNTERS: [(&str, &str); 6] = [
@@ -384,6 +388,24 @@ pub unsafe extern "C" fn run(file: *const u8, size: usize) -> *const u8 {
         }
         Err(error) => (json!({ "error": error }), Vec::new()),
     };
+    given(&story, &numbers)
+}
+
+/// Gives what `measure` says, laid out as `run` does.
+///
+/// # Safety
+/// `file` was given by `alloc` for `size` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn run_measure(file: *const u8, size: usize) -> *const u8 {
+    // SAFETY: promised by the caller.
+    let file = unsafe { std::slice::from_raw_parts(file, size) };
+    given(
+        &measure(file).unwrap_or_else(|error| json!({ "error": error })),
+        &[],
+    )
+}
+
+fn given(story: &Value, numbers: &[f32]) -> *const u8 {
     let text = story.to_string();
     let mut answer = Vec::with_capacity(text.len() + 8 + numbers.len() * 4);
     answer.extend((text.len() as u32).to_le_bytes());

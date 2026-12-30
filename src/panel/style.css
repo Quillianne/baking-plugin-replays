@@ -43,7 +43,8 @@
   }
 }
 
-* {
+*,
+::before {
   box-sizing: border-box;
 }
 
@@ -63,6 +64,7 @@ body {
 
 h1,
 h2,
+h3,
 p,
 figure {
   margin: 0;
@@ -72,8 +74,7 @@ h1 {
   font: 700 32px/1.1 var(--title);
 }
 
-h2,
-summary {
+h2 {
   font: 600 21px/1.2 var(--title);
 }
 
@@ -121,7 +122,8 @@ button:disabled {
 }
 
 button.main,
-#bar button[aria-pressed="true"] {
+#bar button[aria-pressed="true"],
+#themes button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
@@ -226,7 +228,8 @@ header {
 }
 
 .mark span,
-.chip span {
+.chip span,
+.moment .sign::before {
   display: block;
   width: 14px;
   height: 14px;
@@ -234,44 +237,97 @@ header {
   border-radius: 50%;
 }
 
-.goal span {
+.moment .sign::before {
+  content: "";
+}
+
+.mark.goal span,
+.chip.goal span,
+.moment.goal .sign::before {
   background: var(--team, currentColor);
 }
 
-.shot span {
+.mark.shot span,
+.chip.shot span,
+.moment.shot .sign::before {
   width: 10px;
   height: 10px;
   border-width: 2px;
 }
 
-.crossbar span {
+.mark.crossbar span,
+.chip.crossbar span,
+.moment.crossbar .sign::before {
   width: 12px;
   height: 12px;
   border-radius: 0;
   rotate: 45deg;
 }
 
-.demolition span {
+.mark.demolition span,
+.chip.demolition span,
+.moment.demolition .sign::before {
   width: 4px;
   border-width: 0;
   border-radius: 2px;
   background: var(--team, currentColor);
 }
 
-.highlight span {
+.mark.highlight span,
+.chip.highlight span,
+.moment.highlight .sign::before {
   width: 6px;
   height: 6px;
   border-width: 0;
   background: var(--team, currentColor);
 }
 
+.mark.kickoff span,
+.chip.kickoff span,
+.moment.kickoff .sign::before {
+  width: 10px;
+  height: 12px;
+  border-width: 0 3px;
+  border-radius: 0;
+}
+
+/* A cross. */
+.mark.duel span,
+.chip.duel span,
+.moment.duel .sign::before {
+  width: 12px;
+  height: 12px;
+  border-width: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--team, currentColor) 0 0) center / 3px 100% no-repeat,
+    linear-gradient(var(--team, currentColor) 0 0) center / 100% 3px no-repeat;
+  rotate: 45deg;
+}
+
+.mark.pass span,
+.chip.pass span,
+.moment.pass .sign::before {
+  width: 10px;
+  height: 12px;
+  border-width: 0;
+  border-radius: 0;
+  background: var(--team, currentColor);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
 .mark[aria-pressed="true"] {
   z-index: 2;
 }
 
-.mark[aria-pressed="true"] span {
-  outline: 2px solid var(--text);
-  outline-offset: 3px;
+/* Round the button and not its shape, which can be cut or turned. */
+.mark[aria-pressed="true"]::after {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--text);
+  border-radius: 6px;
+  content: "";
 }
 
 .chip {
@@ -287,6 +343,123 @@ header {
   background: none;
   color: var(--soft);
   text-decoration: line-through;
+}
+
+.chip b {
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.tag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The parts of the page */
+
+#timeline-card {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+}
+
+#tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+#tabs button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--soft);
+  font: 600 19px/1.2 var(--title);
+}
+
+#tabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+#tabs :focus-visible {
+  outline-offset: -2px;
+}
+
+.half {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+/* Lists of moments */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list.short {
+  overflow-y: auto;
+  max-height: 420px;
+}
+
+.list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.moment {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.moment:hover,
+.moment[aria-pressed="true"] {
+  background: var(--raised);
+}
+
+.moment strong {
+  flex: none;
+  min-width: 44px;
+  font: 600 18px/1.2 var(--title);
+}
+
+.moment .sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+}
+
+.moment .words {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.moment .result {
+  text-align: right;
+}
+
+.moment:hover .tag,
+.moment[aria-pressed="true"] .tag {
+  background: var(--surface);
 }
 
 /* Timeline */
@@ -312,6 +485,15 @@ header {
   position: relative;
   height: 46px;
   margin: 0 12px;
+}
+
+/* The plays have their own line, below the moments. */
+#timeline.two {
+  height: 78px;
+}
+
+#timeline.two .below {
+  top: 32px;
 }
 
 #marks {
@@ -363,7 +545,7 @@ header {
 
 /* Map */
 
-#field {
+.field {
   position: relative;
   overflow: hidden;
   aspect-ratio: 120 / 82;
@@ -371,14 +553,14 @@ header {
   background: var(--ground);
 }
 
-#field > * {
+.field > * {
   position: absolute;
   width: 100%;
   height: 100%;
 }
 
 /* The walls of the drawing above. */
-#heat {
+.heat {
   clip-path: polygon(
     16.9% 0.6%, 83.1% 0.6%, 92.7% 14.6%, 92.7% 39%, 99.6% 39%, 99.6% 61%, 92.7% 61%, 92.7% 85.4%,
     83.1% 99.4%, 16.9% 99.4%, 7.3% 85.4%, 7.3% 61%, 0.4% 61%, 0.4% 39%, 7.3% 39%, 7.3% 14.6%
@@ -418,7 +600,7 @@ header {
   border-radius: 2px;
 }
 
-#field svg {
+.field svg {
   fill: none;
   stroke: var(--soft);
   stroke-width: 0.5;
@@ -497,7 +679,11 @@ figcaption {
   border-radius: 6px;
 }
 
-.bar::after {
+.bar.empty {
+  background: var(--raised);
+}
+
+.bar:not(.empty)::after {
   flex: 1;
   background: var(--orange);
   content: "";
@@ -521,10 +707,6 @@ figcaption {
 }
 
 /* Players */
-
-summary {
-  cursor: pointer;
-}
 
 .scroll {
   overflow-x: auto;
@@ -550,6 +732,140 @@ thead th {
 
 th:first-child {
   text-align: left;
+}
+
+td,
+thead th {
+  min-width: 84px;
+}
+
+tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+}
+
+.most span {
+  font-weight: 600;
+}
+
+button.plain {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button.plain:hover {
+  text-decoration: underline;
+}
+
+thead [aria-sort] button {
+  color: var(--text);
+}
+
+[aria-sort="descending"] button::after {
+  content: " ↓";
+}
+
+[aria-sort="ascending"] button::after {
+  content: " ↑";
+}
+
+button.name {
+  color: var(--team);
+  font-weight: 600;
+  text-align: left;
+}
+
+.gauge {
+  position: relative;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--raised);
+}
+
+.gauge div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--team);
+}
+
+/* The page of a player */
+
+#player-card > .row {
+  margin-bottom: 16px;
+}
+
+#player-name {
+  font-size: 28px;
+}
+
+#player-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+#player-counts strong {
+  font: 700 22px/1 var(--title);
+}
+
+#player-figures h3 {
+  margin: 18px 0 8px;
+  font: 600 18px/1.2 var(--title);
+}
+
+#player-figures h3:first-child {
+  margin-top: 0;
+}
+
+#player-figures dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+#player-figures dl div:not(.gauge > div) {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 2fr minmax(76px, auto);
+  align-items: center;
+  gap: 12px;
+}
+
+#player-figures dd {
+  margin: 0;
+  text-align: right;
+}
+
+#player-figures .gauge {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.gauge i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--text);
+  translate: -50% 0;
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  /* It would hide half of the screen. */
+  #timeline-card {
+    position: static;
+  }
 }
 
 /* Dialogs */

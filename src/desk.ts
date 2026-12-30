@@ -22,7 +22,8 @@ const REMEMBERED = 8;
 
 export interface Outside {
   send(command: Command, source: string): Promise<void>;
-  read(source: string, name: string): Promise<Answer<Analysis>>;
+  /** `quick` when the measures of the players can come later. */
+  read(source: string, name: string, quick?: boolean): Promise<Answer<Analysis>>;
   changed(): void;
   /** A replay was just opened in this game, from here or from its own menus. */
   opened(source: string): void;
@@ -216,7 +217,7 @@ export class Desk {
     if (shown?.source === source) return shown;
     const game = this.#games.get(source);
     if (!game?.replay || !game.state?.match) return null;
-    const { value } = await this.#outside.read(source, game.replay);
+    const { value } = await this.#outside.read(source, game.replay, true);
     return value && { analysis: value, source, game };
   }
 
@@ -300,13 +301,22 @@ export class Desk {
     };
     this.#loaded = loaded;
     this.#outside.changed();
-    const answer = await this.#outside.read(source, name).catch(() => null);
+    const answer = await this.#outside.read(source, name, true).catch(() => null);
     // Another one may have been asked in the meantime.
     if (this.#loaded !== loaded) return;
     loaded.loading = false;
     loaded.problem = answer ? answer.problem : "unreadable";
     loaded.analysis = answer?.value ?? null;
     if (loaded.analysis) this.#asked.delete(source);
+    this.#outside.changed();
+    if (loaded.analysis?.measuring) await this.#measure(loaded);
+  }
+
+  /** What takes longer than the rest. */
+  async #measure(loaded: Loaded): Promise<void> {
+    const answer = await this.#outside.read(loaded.source, loaded.name).catch(() => null);
+    if (this.#loaded !== loaded || !loaded.analysis) return;
+    loaded.analysis = answer?.value ?? { ...loaded.analysis, measuring: false };
     this.#outside.changed();
   }
 

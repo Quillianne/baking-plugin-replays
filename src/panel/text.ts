@@ -1,6 +1,6 @@
 /** The words of the page, in the language of the app. */
 
-import type { Happening, Kind, Shown } from "../contract.ts";
+import type { Happening, Kind, Play, Shown, Tag } from "../contract.ts";
 import type { Told } from "../moments.ts";
 
 type Counts = Record<Kind, [one: string, several: string]>;
@@ -31,15 +31,72 @@ const en = {
   nets: "The goals, from the front",
   blueNet: "Blue goal",
   orangeNet: "Orange goal",
-  statistics: "Statistics of the players",
+  parts: "Parts of the analysis",
+  summary: "Summary",
+  players: "Players",
+  moments: "Moments",
+  fieldPart: "Field",
+  highlights: "Key moments",
   player: "Player",
-  points: "Score",
-  goals: "Goals",
-  assists: "Assists",
-  saves: "Saves",
-  shots: "Shots",
-  boost: "Boost used",
-  speed: "Speed (km/h)",
+  everybody: "Everyone",
+  allPlayers: "All the players",
+  whereTheyPlayed: "Where they played",
+  theirMoments: "Their moments",
+  averageNote: "The mark shows the average of the players of the match.",
+  filtersNote: "These choices also apply to the timeline and to the goals.",
+  noneListed: "No moment with these choices.",
+  measuringNote: "The figures of the players are on their way.",
+  tableNote: "Click a title to sort, or a player to see their page.",
+  outOf: (won: number, all: number) => `${won} of ${all}`,
+  columns: {
+    score: "Score",
+    goals: "Goals",
+    assists: "Assists",
+    saves: "Saves",
+    shots: "Shots",
+    duels: "Duels won",
+    passes: "Passes",
+    expected: "Expected goals",
+    used: "Used",
+    collected: "Collected",
+    stolen: "Stolen",
+    bigPads: "Big pads",
+    smallPads: "Small pads",
+    empty: "Time at 0",
+    full: "Time at 100",
+    speed: "Speed",
+    distance: "Distance",
+    supersonic: "Supersonic",
+    ground: "On the ground",
+    lowAir: "Low in the air",
+    highAir: "High in the air",
+    behindBall: "Behind the ball",
+    first: "1st man",
+    second: "2nd man",
+    third: "3rd man",
+  },
+  themes: { main: "Main", boost: "Boost", moves: "Moves", place: "Place", plays: "Duels and passes" },
+  themeNotes: {
+    main: "Duel: two opponents touch the ball at nearly the same time.",
+    boost: "100 is a full tank. Stolen: collected in the other half.",
+    moves: "As a part of the time played.",
+    place: "The 1st man goes to the ball, the 3rd one covers behind.",
+  },
+  tags: {
+    kickoff: "From the kick-off",
+    counterAttack: "Counter-attack",
+    pressure: "Long pressure",
+    pass: "From a pass",
+    highBall: "High ball",
+    longDistance: "From far away",
+    emptyNet: "Empty net",
+  } satisfies Record<Tag, string>,
+  expected: "Expected goals (estimate)",
+  expectedNote: "Expected goals: how many goals the chances were worth.",
+  kickoffsWon: "Kick-offs won",
+  duelsWon: "Duels won",
+  passesMade: "Passes",
+  boostStolen: "Boost stolen in the other half",
   teams: "The teams compared",
   teamBoost: "Boost used",
   teamSpeed: "Average speed",
@@ -123,7 +180,10 @@ const en = {
     crossbar: "Crossbar",
     demolition: "Demolition",
     highlight: "Highlight",
-  } satisfies Record<Kind, string>,
+    kickoff: "Kick-off",
+    duel: "Duel",
+    pass: "Pass",
+  } satisfies Record<Kind | Play["kind"], string>,
   epicSave: "Epic save",
   tell({ kind, player, other, epic }: Happening): string {
     const what = epic ? "Epic save" : en.kinds[kind];
@@ -137,6 +197,13 @@ const en = {
     const around = [["after", before], ["then", after]] as const;
     return en.tell(event) + around.map(([word, events]) => listed(word, events, en.counts)).join("");
   },
+  tellPlay({ kind, player, team, other }: Play): string {
+    const who = player ?? "?";
+    if (kind === "pass") return `Pass from ${who} to ${other ?? "?"}`;
+    if (kind === "duel") return team === null ? `Even duel, ${who} and ${other ?? "?"}` : `Duel won by ${who} over ${other ?? "?"}`;
+    const outcome = team === null ? "Even kick-off" : `Kick-off for ${team === 0 ? "blue" : "orange"}`;
+    return player ? `${outcome}, first touch by ${player}` : outcome;
+  },
   counts: {
     goal: ["a goal", "goals"],
     save: ["a save", "saves"],
@@ -147,6 +214,9 @@ const en = {
   } as Counts,
   and: "and",
 };
+
+/** Such as `d’Éclair`. */
+const of = (name: string) => (/^[aeiouyàâéèêëîïôöûü]/i.test(name) ? `d’${name}` : `de ${name}`);
 
 const fr: typeof en = {
   analysis: "Analyse",
@@ -161,15 +231,72 @@ const fr: typeof en = {
   nets: "Les cages, vues de face",
   blueNet: "Cage bleue",
   orangeNet: "Cage orange",
-  statistics: "Statistiques des joueurs",
+  parts: "Parties de l’analyse",
+  summary: "Résumé",
+  players: "Joueurs",
+  moments: "Moments",
+  fieldPart: "Terrain",
+  highlights: "Moments clés",
   player: "Joueur",
-  points: "Score",
-  goals: "Buts",
-  assists: "Passes",
-  saves: "Arrêts",
-  shots: "Tirs",
-  boost: "Boost utilisé",
-  speed: "Vitesse (km/h)",
+  everybody: "Tous",
+  allPlayers: "Tous les joueurs",
+  whereTheyPlayed: "Où le joueur a joué",
+  theirMoments: "Moments du joueur",
+  averageNote: "Le trait montre la moyenne des joueurs du match.",
+  filtersNote: "Ces filtres règlent aussi la frise et les cages.",
+  noneListed: "Aucun moment avec ces filtres.",
+  measuringNote: "Les chiffres des joueurs arrivent.",
+  tableNote: "Un clic sur un titre trie le tableau, un clic sur un joueur ouvre sa fiche.",
+  outOf: (won, all) => `${won} sur ${all}`,
+  columns: {
+    score: "Score",
+    goals: "Buts",
+    assists: "Passes déc.",
+    saves: "Arrêts",
+    shots: "Tirs",
+    duels: "Duels gagnés",
+    passes: "Passes réussies",
+    expected: "Buts attendus",
+    used: "Utilisé",
+    collected: "Ramassé",
+    stolen: "Volé en face",
+    bigPads: "Gros pads",
+    smallPads: "Petits pads",
+    empty: "Temps à 0",
+    full: "Temps à 100",
+    speed: "Vitesse",
+    distance: "Distance",
+    supersonic: "Supersonique",
+    ground: "Au sol",
+    lowAir: "En l’air, bas",
+    highAir: "En l’air, haut",
+    behindBall: "Derrière le ballon",
+    first: "1er homme",
+    second: "2e homme",
+    third: "3e homme",
+  },
+  themes: { main: "Essentiel", boost: "Boost", moves: "Déplacement", place: "Placement", plays: "Duels et passes" },
+  themeNotes: {
+    main: "Duel : deux adversaires touchent le ballon presque en même temps.",
+    boost: "100 correspond à un réservoir plein. Volé en face : ramassé dans le camp adverse.",
+    moves: "En pourcentage du temps de jeu.",
+    place: "Le 1er homme va au ballon, le 3e couvre derrière.",
+  },
+  tags: {
+    kickoff: "But sur engagement",
+    counterAttack: "Contre-attaque",
+    pressure: "Longue pression",
+    pass: "Sur une passe",
+    highBall: "Ballon haut",
+    longDistance: "De loin",
+    emptyNet: "Cage vide",
+  },
+  expected: "Buts attendus (estimation)",
+  expectedNote: "Buts attendus : ce que valaient les occasions.",
+  kickoffsWon: "Engagements gagnés",
+  duelsWon: "Duels gagnés",
+  passesMade: "Passes réussies",
+  boostStolen: "Boost volé en face",
   teams: "Les équipes comparées",
   teamBoost: "Boost utilisé",
   teamSpeed: "Vitesse moyenne",
@@ -180,7 +307,7 @@ const fr: typeof en = {
   boostNote: "Pour le boost, 100 correspond à un réservoir plein.",
   possessionNote: "La possession estimée va à la dernière équipe qui a touché le ballon.",
   controlNote: (contested, free) =>
-    `Une équipe contrôle le ballon quand elle a un joueur à moins de 10 mètres environ, nettement plus près que l’autre équipe. Neutre : disputé ${contested}, libre ${free}.`,
+    `Une équipe contrôle le ballon quand elle a un joueur à moins de 10 mètres environ, nettement plus près que l’autre équipe. Neutre : disputé ${contested}, libre ${free}.`,
   estimateNote:
     "En direct, la possession et la place du ballon sont des estimations, d’après les touches.",
   playingNote: "Quand tu joues, le jeu cache le boost et la vitesse de l’autre équipe.",
@@ -247,7 +374,7 @@ const fr: typeof en = {
   commands: (pc) => `${pc} n’accepte pas les commandes d’ici`,
   asked: "Demande envoyée",
   askedText: (pc) => `Quelqu’un doit accepter sur ${pc}. La suite viendra toute seule.`,
-  failed: (reason) => `Action impossible : ${reason}`,
+  failed: (reason) => `Action impossible : ${reason}`,
   kinds: {
     goal: "But",
     save: "Arrêt",
@@ -255,19 +382,31 @@ const fr: typeof en = {
     crossbar: "Barre",
     demolition: "Démolition",
     highlight: "Temps fort",
+    kickoff: "Engagement",
+    duel: "Duel",
+    pass: "Passe",
   },
   epicSave: "Arrêt épique",
   tell({ kind, player, other, epic }) {
     const what = epic ? "Arrêt épique" : fr.kinds[kind];
-    const by = player ? `${what} de ${player}` : what;
+    const by = player ? `${what} ${of(player)}` : what;
     if (!other) return by;
-    const more = { goal: `, passe de ${other}`, save: ` sur un tir de ${other}` };
+    const more = { goal: `, passe ${of(other)}`, save: ` sur un tir ${of(other)}` };
     if (kind === "demolition") return player ? `${player} a démoli ${other}` : `${other} a été démoli`;
     return by + (more[kind as "goal" | "save"] ?? "");
   },
   tellMoment({ event, before, after }) {
     const around = [["après", before], ["puis", after]] as const;
     return fr.tell(event) + around.map(([word, events]) => listed(word, events, fr.counts)).join("");
+  },
+  tellPlay({ kind, player, team, other }) {
+    const who = player ?? "?";
+    if (kind === "pass") return `Passe ${of(who)} à ${other ?? "?"}`;
+    if (kind === "duel") {
+      return team === null ? `Duel sans gagnant entre ${who} et ${other ?? "?"}` : `Duel gagné par ${who} contre ${other ?? "?"}`;
+    }
+    const outcome = team === null ? "Engagement disputé" : `Engagement pour les ${team === 0 ? "bleus" : "oranges"}`;
+    return player ? `${outcome}, première touche ${of(player)}` : outcome;
   },
   counts: {
     goal: ["un but", "buts"],

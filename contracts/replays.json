@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.4",
+  "version": "1.5",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -163,6 +163,21 @@
                       "y",
                       "expected"
                     ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "description": "How a goal came. Missing while `measuring`.",
+                    "items": {
+                      "enum": [
+                        "kickoff",
+                        "counterAttack",
+                        "pressure",
+                        "pass",
+                        "highBall",
+                        "longDistance",
+                        "emptyNet"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -257,6 +272,144 @@
                       "null"
                     ],
                     "description": "On average, as in `figures`."
+                  },
+                  "measures": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "What the player did, from a whole replay. Missing while `measuring`, and from what was kept before.",
+                    "properties": {
+                      "seconds": {
+                        "type": "number",
+                        "description": "With a car, while the ball was in play."
+                      },
+                      "boost": {
+                        "type": "number",
+                        "description": "Used. 100 is a full tank."
+                      },
+                      "collected": {
+                        "type": "number"
+                      },
+                      "stolen": {
+                        "type": "number",
+                        "description": "Collected in the other half."
+                      },
+                      "bigPads": {
+                        "type": "integer"
+                      },
+                      "smallPads": {
+                        "type": "integer"
+                      },
+                      "empty": {
+                        "type": "number",
+                        "description": "Seconds with an empty gauge."
+                      },
+                      "full": {
+                        "type": "number",
+                        "description": "Seconds with a full gauge."
+                      },
+                      "speed": {
+                        "type": "number",
+                        "description": "On average, in km/h."
+                      },
+                      "distance": {
+                        "type": "number",
+                        "description": "In metres."
+                      },
+                      "supersonic": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "Part of the time, from 0 to 1, as those that follow."
+                      },
+                      "ground": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "lowAir": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "highAir": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "behindBall": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "first": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "As the first man of the team, the one who goes to the ball."
+                      },
+                      "second": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "third": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "duels": {
+                        "type": "integer",
+                        "description": "Two opponents who touched the ball at nearly the same time."
+                      },
+                      "duelsWon": {
+                        "type": "integer"
+                      },
+                      "passes": {
+                        "type": "integer",
+                        "description": "Received by a teammate."
+                      },
+                      "expected": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "Goals that the chances of this player were worth. An estimate, only known for two against two."
+                      }
+                    },
+                    "required": [
+                      "seconds",
+                      "boost",
+                      "collected",
+                      "stolen",
+                      "bigPads",
+                      "smallPads",
+                      "empty",
+                      "full",
+                      "speed",
+                      "distance",
+                      "supersonic",
+                      "ground",
+                      "lowAir",
+                      "highAir",
+                      "behindBall",
+                      "first",
+                      "second",
+                      "third",
+                      "duels",
+                      "duelsWon",
+                      "passes",
+                      "expected"
+                    ]
                   }
                 },
                 "required": [
@@ -388,6 +541,69 @@
             "complete": {
               "type": "boolean",
               "description": "False when only the start of the file could be read, or when the match was joined late."
+            },
+            "plays": {
+              "type": "array",
+              "description": "What happens between the events, in the order of time. Missing while `measuring`, and from what was kept before.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "description": "Not one of those of the events."
+                  },
+                  "kind": {
+                    "enum": [
+                      "kickoff",
+                      "duel",
+                      "pass"
+                    ]
+                  },
+                  "seconds": {
+                    "type": "number"
+                  },
+                  "player": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The first at the ball for a kick-off, who won a duel, or who made a pass."
+                  },
+                  "team": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "That got the ball. Null when nobody won."
+                  },
+                  "other": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The opponent of a duel, or who received the pass."
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "seconds",
+                  "player",
+                  "team",
+                  "other"
+                ]
+              }
+            },
+            "expected": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "description": "Goals that the chances of each team were worth, blue then orange. An estimate, only known for two against two."
+            },
+            "measuring": {
+              "type": "boolean",
+              "description": "The boost, the speed, `measures`, `plays` and the `tags` of the goals are still being worked out. Only with `quick`."
             }
           },
           "required": [
@@ -643,7 +859,7 @@
       }
     },
     "read": {
-      "description": "What happens in a replay.",
+      "description": "What happens in a replay. The first time, it takes a second or two.",
       "input": {
         "type": "object",
         "properties": {
@@ -653,6 +869,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "quick": {
+            "type": "boolean",
+            "description": "Answers at once, without what takes longer: see `measuring`."
           }
         },
         "required": [
@@ -772,6 +992,21 @@
                         "y",
                         "expected"
                       ]
+                    },
+                    "tags": {
+                      "type": "array",
+                      "description": "How a goal came. Missing while `measuring`.",
+                      "items": {
+                        "enum": [
+                          "kickoff",
+                          "counterAttack",
+                          "pressure",
+                          "pass",
+                          "highBall",
+                          "longDistance",
+                          "emptyNet"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -866,6 +1101,144 @@
                         "null"
                       ],
                       "description": "On average, as in `figures`."
+                    },
+                    "measures": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "What the player did, from a whole replay. Missing while `measuring`, and from what was kept before.",
+                      "properties": {
+                        "seconds": {
+                          "type": "number",
+                          "description": "With a car, while the ball was in play."
+                        },
+                        "boost": {
+                          "type": "number",
+                          "description": "Used. 100 is a full tank."
+                        },
+                        "collected": {
+                          "type": "number"
+                        },
+                        "stolen": {
+                          "type": "number",
+                          "description": "Collected in the other half."
+                        },
+                        "bigPads": {
+                          "type": "integer"
+                        },
+                        "smallPads": {
+                          "type": "integer"
+                        },
+                        "empty": {
+                          "type": "number",
+                          "description": "Seconds with an empty gauge."
+                        },
+                        "full": {
+                          "type": "number",
+                          "description": "Seconds with a full gauge."
+                        },
+                        "speed": {
+                          "type": "number",
+                          "description": "On average, in km/h."
+                        },
+                        "distance": {
+                          "type": "number",
+                          "description": "In metres."
+                        },
+                        "supersonic": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Part of the time, from 0 to 1, as those that follow."
+                        },
+                        "ground": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lowAir": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "highAir": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "behindBall": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "first": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "As the first man of the team, the one who goes to the ball."
+                        },
+                        "second": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "third": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "duels": {
+                          "type": "integer",
+                          "description": "Two opponents who touched the ball at nearly the same time."
+                        },
+                        "duelsWon": {
+                          "type": "integer"
+                        },
+                        "passes": {
+                          "type": "integer",
+                          "description": "Received by a teammate."
+                        },
+                        "expected": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Goals that the chances of this player were worth. An estimate, only known for two against two."
+                        }
+                      },
+                      "required": [
+                        "seconds",
+                        "boost",
+                        "collected",
+                        "stolen",
+                        "bigPads",
+                        "smallPads",
+                        "empty",
+                        "full",
+                        "speed",
+                        "distance",
+                        "supersonic",
+                        "ground",
+                        "lowAir",
+                        "highAir",
+                        "behindBall",
+                        "first",
+                        "second",
+                        "third",
+                        "duels",
+                        "duelsWon",
+                        "passes",
+                        "expected"
+                      ]
                     }
                   },
                   "required": [
@@ -997,6 +1370,69 @@
               "complete": {
                 "type": "boolean",
                 "description": "False when only the start of the file could be read, or when the match was joined late."
+              },
+              "plays": {
+                "type": "array",
+                "description": "What happens between the events, in the order of time. Missing while `measuring`, and from what was kept before.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "description": "Not one of those of the events."
+                    },
+                    "kind": {
+                      "enum": [
+                        "kickoff",
+                        "duel",
+                        "pass"
+                      ]
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "player": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The first at the ball for a kick-off, who won a duel, or who made a pass."
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "That got the ball. Null when nobody won."
+                    },
+                    "other": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The opponent of a duel, or who received the pass."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "seconds",
+                    "player",
+                    "team",
+                    "other"
+                  ]
+                }
+              },
+              "expected": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "description": "Goals that the chances of each team were worth, blue then orange. An estimate, only known for two against two."
+              },
+              "measuring": {
+                "type": "boolean",
+                "description": "The boost, the speed, `measures`, `plays` and the `tags` of the goals are still being worked out. Only with `quick`."
               }
             },
             "required": [
@@ -1432,6 +1868,21 @@
                         "y",
                         "expected"
                       ]
+                    },
+                    "tags": {
+                      "type": "array",
+                      "description": "How a goal came. Missing while `measuring`.",
+                      "items": {
+                        "enum": [
+                          "kickoff",
+                          "counterAttack",
+                          "pressure",
+                          "pass",
+                          "highBall",
+                          "longDistance",
+                          "emptyNet"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -1526,6 +1977,144 @@
                         "null"
                       ],
                       "description": "On average, as in `figures`."
+                    },
+                    "measures": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "What the player did, from a whole replay. Missing while `measuring`, and from what was kept before.",
+                      "properties": {
+                        "seconds": {
+                          "type": "number",
+                          "description": "With a car, while the ball was in play."
+                        },
+                        "boost": {
+                          "type": "number",
+                          "description": "Used. 100 is a full tank."
+                        },
+                        "collected": {
+                          "type": "number"
+                        },
+                        "stolen": {
+                          "type": "number",
+                          "description": "Collected in the other half."
+                        },
+                        "bigPads": {
+                          "type": "integer"
+                        },
+                        "smallPads": {
+                          "type": "integer"
+                        },
+                        "empty": {
+                          "type": "number",
+                          "description": "Seconds with an empty gauge."
+                        },
+                        "full": {
+                          "type": "number",
+                          "description": "Seconds with a full gauge."
+                        },
+                        "speed": {
+                          "type": "number",
+                          "description": "On average, in km/h."
+                        },
+                        "distance": {
+                          "type": "number",
+                          "description": "In metres."
+                        },
+                        "supersonic": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Part of the time, from 0 to 1, as those that follow."
+                        },
+                        "ground": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lowAir": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "highAir": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "behindBall": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "first": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "As the first man of the team, the one who goes to the ball."
+                        },
+                        "second": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "third": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "duels": {
+                          "type": "integer",
+                          "description": "Two opponents who touched the ball at nearly the same time."
+                        },
+                        "duelsWon": {
+                          "type": "integer"
+                        },
+                        "passes": {
+                          "type": "integer",
+                          "description": "Received by a teammate."
+                        },
+                        "expected": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Goals that the chances of this player were worth. An estimate, only known for two against two."
+                        }
+                      },
+                      "required": [
+                        "seconds",
+                        "boost",
+                        "collected",
+                        "stolen",
+                        "bigPads",
+                        "smallPads",
+                        "empty",
+                        "full",
+                        "speed",
+                        "distance",
+                        "supersonic",
+                        "ground",
+                        "lowAir",
+                        "highAir",
+                        "behindBall",
+                        "first",
+                        "second",
+                        "third",
+                        "duels",
+                        "duelsWon",
+                        "passes",
+                        "expected"
+                      ]
                     }
                   },
                   "required": [
@@ -1657,6 +2246,69 @@
               "complete": {
                 "type": "boolean",
                 "description": "False when only the start of the file could be read, or when the match was joined late."
+              },
+              "plays": {
+                "type": "array",
+                "description": "What happens between the events, in the order of time. Missing while `measuring`, and from what was kept before.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "description": "Not one of those of the events."
+                    },
+                    "kind": {
+                      "enum": [
+                        "kickoff",
+                        "duel",
+                        "pass"
+                      ]
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "player": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The first at the ball for a kick-off, who won a duel, or who made a pass."
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "That got the ball. Null when nobody won."
+                    },
+                    "other": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The opponent of a duel, or who received the pass."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "seconds",
+                    "player",
+                    "team",
+                    "other"
+                  ]
+                }
+              },
+              "expected": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "description": "Goals that the chances of each team were worth, blue then orange. An estimate, only known for two against two."
+              },
+              "measuring": {
+                "type": "boolean",
+                "description": "The boost, the speed, `measures`, `plays` and the `tags` of the goals are still being worked out. Only with `quick`."
               }
             },
             "required": [
@@ -1808,6 +2460,21 @@
                     "y",
                     "expected"
                   ]
+                },
+                "tags": {
+                  "type": "array",
+                  "description": "How a goal came. Missing while `measuring`.",
+                  "items": {
+                    "enum": [
+                      "kickoff",
+                      "counterAttack",
+                      "pressure",
+                      "pass",
+                      "highBall",
+                      "longDistance",
+                      "emptyNet"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -1902,6 +2569,144 @@
                     "null"
                   ],
                   "description": "On average, as in `figures`."
+                },
+                "measures": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "What the player did, from a whole replay. Missing while `measuring`, and from what was kept before.",
+                  "properties": {
+                    "seconds": {
+                      "type": "number",
+                      "description": "With a car, while the ball was in play."
+                    },
+                    "boost": {
+                      "type": "number",
+                      "description": "Used. 100 is a full tank."
+                    },
+                    "collected": {
+                      "type": "number"
+                    },
+                    "stolen": {
+                      "type": "number",
+                      "description": "Collected in the other half."
+                    },
+                    "bigPads": {
+                      "type": "integer"
+                    },
+                    "smallPads": {
+                      "type": "integer"
+                    },
+                    "empty": {
+                      "type": "number",
+                      "description": "Seconds with an empty gauge."
+                    },
+                    "full": {
+                      "type": "number",
+                      "description": "Seconds with a full gauge."
+                    },
+                    "speed": {
+                      "type": "number",
+                      "description": "On average, in km/h."
+                    },
+                    "distance": {
+                      "type": "number",
+                      "description": "In metres."
+                    },
+                    "supersonic": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "Part of the time, from 0 to 1, as those that follow."
+                    },
+                    "ground": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lowAir": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "highAir": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "behindBall": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "first": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "As the first man of the team, the one who goes to the ball."
+                    },
+                    "second": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "third": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "duels": {
+                      "type": "integer",
+                      "description": "Two opponents who touched the ball at nearly the same time."
+                    },
+                    "duelsWon": {
+                      "type": "integer"
+                    },
+                    "passes": {
+                      "type": "integer",
+                      "description": "Received by a teammate."
+                    },
+                    "expected": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "Goals that the chances of this player were worth. An estimate, only known for two against two."
+                    }
+                  },
+                  "required": [
+                    "seconds",
+                    "boost",
+                    "collected",
+                    "stolen",
+                    "bigPads",
+                    "smallPads",
+                    "empty",
+                    "full",
+                    "speed",
+                    "distance",
+                    "supersonic",
+                    "ground",
+                    "lowAir",
+                    "highAir",
+                    "behindBall",
+                    "first",
+                    "second",
+                    "third",
+                    "duels",
+                    "duelsWon",
+                    "passes",
+                    "expected"
+                  ]
                 }
               },
               "required": [
@@ -2033,6 +2838,69 @@
           "complete": {
             "type": "boolean",
             "description": "False when only the start of the file could be read, or when the match was joined late."
+          },
+          "plays": {
+            "type": "array",
+            "description": "What happens between the events, in the order of time. Missing while `measuring`, and from what was kept before.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Not one of those of the events."
+                },
+                "kind": {
+                  "enum": [
+                    "kickoff",
+                    "duel",
+                    "pass"
+                  ]
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "player": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The first at the ball for a kick-off, who won a duel, or who made a pass."
+                },
+                "team": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "That got the ball. Null when nobody won."
+                },
+                "other": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The opponent of a duel, or who received the pass."
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "seconds",
+                "player",
+                "team",
+                "other"
+              ]
+            }
+          },
+          "expected": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Goals that the chances of each team were worth, blue then orange. An estimate, only known for two against two."
+          },
+          "measuring": {
+            "type": "boolean",
+            "description": "The boost, the speed, `measures`, `plays` and the `tags` of the goals are still being worked out. Only with `quick`."
           }
         },
         "required": [

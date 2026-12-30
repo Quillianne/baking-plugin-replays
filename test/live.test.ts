@@ -107,6 +107,15 @@ test("shows the match, then the replay that the user opens, then their choice", 
   assert.deepEqual(read, ["local/ABC", "pc-1/DEF", "local/ABC"]);
 });
 
+test("shows a replay before its players are measured", async () => {
+  const answers = [{ ...analysis(), measuring: true }, { ...analysis(), title: "Measured" }];
+  const { desk: one, read } = desk(() => ({ value: answers.shift() ?? null, problem: null }) as Answer<Analysis>);
+  one.choose({ source: "local", name: "ABC" });
+  await settle();
+  assert.deepEqual(read, ["local/ABC", "local/ABC"]);
+  assert.deepEqual([one.shown.analysis?.title, one.shown.analysis?.measuring], ["Measured", undefined]);
+});
+
 test("reads again once the other PC accepted", async () => {
   let problem: "refused" | null = "refused";
   const { desk: one } = desk(() => (problem ? { value: null, problem } : { value: analysis(), problem }));

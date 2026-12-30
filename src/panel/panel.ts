@@ -1,28 +1,25 @@
 import { connect, type GameState, type SourceInfo, type Stop } from "@bakingcore/sdk";
 import {
   CONTRACT,
-  GRID,
   PATH,
   type Analysis,
   type Answer,
-  type Control,
   type Happening,
   type Inputs,
-  type Kind,
   type Presence,
   type ReplayInfo,
   type Settings,
   type Shown,
-  type TeamFigures,
 } from "../contract.ts";
-import { LEVELS, SIDES, SPREAD, WIDE, levels, sides, smooth, spent, type Grid } from "../heat.ts";
 import { LEAD } from "../lead.ts";
-import { moments as grouped, type Told } from "../moments.ts";
-import { clockText, create, find, option, teamColor } from "./page.ts";
+import { EVENT_KINDS, PLAY_KINDS, highlights, isPlay, items, type Item, type ItemKind } from "./items.ts";
+import { BOTH, WHOLE, colorOf, drawHeat, type Period } from "./map.ts";
+import { clockText, create, find, option, teamColor, update } from "./page.ts";
+import { THEMES, playersOf, showCard, showTable, themesOf, type Sorting, type Theme } from "./players.ts";
+import { showTeams } from "./teams.ts";
 import { language, notice, text, translatePage } from "./text.ts";
 import { showToolbar } from "./toolbar.ts";
 
-const KINDS: Kind[] = ["goal", "save", "shot", "crossbar", "demolition", "highlight"];
 const PROBLEM_MS = 6_000;
 
 translatePage();
@@ -33,7 +30,16 @@ let shown: Shown | null = null;
 let subject = "";
 let selected: number | null = null;
 let position: number | null = null;
-const hidden = new Set<Kind>((await baking.storage.get<Kind[]>("hidden")) ?? ["demolition"]);
+/** The kinds that are not looked at. The plays came later than the others. */
+const hidden = new Set<ItemKind>(
+  (await baking.storage.get<ItemKind[]>("hiddenKinds")) ?? [
+    ...((await baking.storage.get<ItemKind[]>("hidden")) ?? ["demolition"]),
+    "duel",
+    "pass",
+  ],
+);
+/** The only player whose moments are shown, when there is one. */
+let only = "";
 let sources: SourceInfo[] = [];
 
 async function call<Name extends keyof Inputs, Output = unknown>(
@@ -57,13 +63,13 @@ function showProblem(problem: string): void {
 
 // The moments
 
-/** One for each attack, among the kinds that the user looks at. */
-function moments(): Told[] {
-  return grouped(shown?.analysis?.events.filter(({ kind }) => !hidden.has(kind)) ?? []);
+/** What the timeline shows, among what the user looks at. */
+function listed(): Item[] {
+  return shown?.analysis ? items(shown.analysis, hidden, only) : [];
 }
 
 /** `selected` is any event of the moment, which can grow during a match. */
-const isSelected = ({ events }: Told) => selected !== null && events.includes(selected);
+const isSelected = ({ ids }: Item) => selected !== null && ids.includes(selected);
 
 function length(): number {
   const { seconds = null, events = [] } = shown?.analysis ?? {};
@@ -71,62 +77,103 @@ function length(): number {
 }
 
 /** The game follows, when it shows this replay. */
-function select({ event, start }: Told): void {
-  selected = event.id;
+function select(item: Item): void {
+  selected = item.id;
   if (shown?.inGame) {
     void call("go", {
-      seconds: start - LEAD,
-      player: event.player,
-      team: event.team,
+      seconds: item.start - LEAD,
+      player: item.player,
+      team: item.team,
     });
   } else if (shown?.kind === "replay") {
-    position = event.seconds;
+    position = item.seconds;
     requestMap();
   }
   showMoments();
 }
 
 function step(by: 1 | -1): void {
-  const list = moments();
+  const list = listed();
   const at = list.findIndex(isSelected);
-  const next = at < 0 ? (by === 1 ? list[0] : list.at(-1)) : list[at + by];
+  const current = selected === null ? null : (list[at] ?? everything().find(isSelected));
+  // The one that is shown may not be among them, such as from the page of a player.
+  const next =
+    at >= 0 || !current
+      ? current
+        ? list[at + by]
+        : by === 1
+          ? list[0]
+          : list.at(-1)
+      : by === 1
+        ? list.find(({ seconds }) => seconds > current.seconds)
+        : list.findLast(({ seconds }) => seconds < current.seconds);
   if (next) select(next);
 }
 
+const everything = () => (shown?.analysis ? items(shown.analysis, new Set()) : []);
+
 /** The same mark on the bar and in the nets. */
-function mark(event: Happening, moment: Told): HTMLButtonElement {
+function mark(event: Pick<Happening, "seconds" | "team"> & { kind: ItemKind }, name: string, item: Item): HTMLButtonElement {
   const button = create("button", `mark ${event.kind}`);
-  const name = `${clockText(event.seconds)} ${text.tell(event)}`;
-  button.title = name;
-  button.setAttribute("aria-label", name);
-  button.setAttribute("aria-pressed", String(isSelected(moment)));
+  const title = `${clockText(event.seconds)} ${name}`;
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.setAttribute("aria-pressed", String(isSelected(item)));
   button.style.setProperty("--team", teamColor(event.team));
   button.append(create("span"));
-  button.onclick = () => select(moment);
+  button.onclick = () => select(item);
   return button;
 }
 
+const labels = ({ tags }: Item) => tags.map((tag) => create("span", "tag", text.tags[tag]));
+
+/** One line for each, which goes to it. */
+function showList(list: HTMLElement, all: Item[]): void {
+  update(list, all, () =>
+    all.map((item) => {
+      const button = create("button", `moment ${item.kind}`);
+      button.style.setProperty("--team", teamColor(item.team));
+      const words = create("span", "words");
+      words.append(create("span", "", item.name), ...labels(item));
+      button.append(create("strong", "", clockText(item.seconds)), create("span", "sign"), words);
+      button.onclick = () => select(item);
+      button.dataset.id = String(item.id);
+      const line = create("li");
+      line.append(button);
+      return line;
+    }),
+  );
+  showSelected(list, all);
+}
+
+/** Without drawing the list again, so that the focus stays. */
+function showSelected(list: HTMLElement, all: Item[]): void {
+  const current = all.find(isSelected);
+  for (const button of list.querySelectorAll<HTMLElement>("[data-id]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.id === String(current?.id)));
+  }
+}
+
 function showMoments(): void {
-  const list = moments();
+  const list = listed();
   const total = length();
+  const analysis = shown?.analysis;
+  find("timeline").classList.toggle("two", list.some(({ kind }) => isPlay(kind)));
   find("marks").replaceChildren(
-    ...list.map((moment) => {
-      const { event } = moment;
-      const button = mark(event, moment);
-      const name = `${clockText(event.seconds)} ${text.tellMoment(moment)}`;
-      button.title = name;
-      button.setAttribute("aria-label", name);
-      button.style.left = `${(event.seconds / total) * 100}%`;
+    ...list.map((item) => {
+      const button = mark(item, item.name, item);
+      button.classList.toggle("below", isPlay(item.kind));
+      button.style.left = `${(item.seconds / total) * 100}%`;
       return button;
     }),
   );
   for (const net of [0, 1]) {
     find(`net-${net}`).replaceChildren(
       // Every one of them, since each has its own place.
-      ...list.flatMap((moment) =>
-        [...moment.before, moment.event, ...moment.after].flatMap((event) => {
+      ...list.flatMap((item) =>
+        item.events.flatMap((event) => {
           if (event.spot?.net !== net) return [];
-          const button = mark(event, moment);
+          const button = mark(event, text.tell(event), item);
           // The buttons above already offer the same to the keyboard.
           button.tabIndex = -1;
           button.style.left = `${event.spot.x * 100}%`;
@@ -136,13 +183,45 @@ function showMoments(): void {
       ),
     );
   }
-  const current = list.find(isSelected);
-  find("moment-time").textContent = clockText(current?.event.seconds ?? position ?? 0);
-  find("moment-name").textContent = current ? text.tellMoment(current) : list.length ? "" : text.noMoment;
+  const current = list.find(isSelected) ?? (selected === null ? undefined : everything().find(isSelected));
+  find("moment-time").textContent = clockText(current?.seconds ?? position ?? 0);
+  find("moment-name").textContent = current ? current.name : list.length ? "" : text.noMoment;
+  find("moment-tags").replaceChildren(...(current ? labels(current) : []));
   const at = list.findIndex(isSelected);
   find<HTMLButtonElement>("previous").disabled = list.length === 0 || at === 0;
   find<HTMLButtonElement>("next").disabled = list.length === 0 || at === list.length - 1;
+  showList(find("moments"), list);
+  find("no-moment").hidden = list.length > 0;
+  if (analysis) showHighlights(analysis);
+  if (analysis && opened) showList(find("player-moments"), items(analysis, new Set(), opened));
   showPosition();
+}
+
+function showHighlights(analysis: Analysis): void {
+  const all = highlights(analysis);
+  const list = find("highlights");
+  find("highlights-card").hidden = all.length === 0;
+  update(list, all, () =>
+    all.map((item) => {
+      const button = create("button", "moment");
+      const words = create("span", "words");
+      words.append(create("span", "", item.name), ...labels(item));
+      button.style.setProperty("--team", teamColor(item.team));
+      button.append(
+        create("strong", "", clockText(item.seconds)),
+        create("span", "sign"),
+        words,
+        create("strong", "result", item.score),
+      );
+      button.classList.add(item.kind);
+      button.onclick = () => select(item);
+      button.dataset.id = String(item.id);
+      const line = create("li");
+      line.append(button);
+      return line;
+    }),
+  );
+  showSelected(list, all);
 }
 
 function showPosition(): void {
@@ -179,24 +258,42 @@ cursor.onchange = () => {
 find("previous").onclick = () => step(-1);
 find("next").onclick = () => step(1);
 
-for (const kind of KINDS) {
+for (const kind of [...EVENT_KINDS, ...PLAY_KINDS]) {
   const button = create("button", `chip ${kind}`);
-  button.append(create("span"), text.kinds[kind]);
+  button.append(create("span"), text.kinds[kind], create("b"));
+  button.dataset.kind = kind;
   button.setAttribute("aria-pressed", String(!hidden.has(kind)));
   button.onclick = () => {
     if (hidden.has(kind)) hidden.delete(kind);
     else hidden.add(kind);
     button.setAttribute("aria-pressed", String(!hidden.has(kind)));
-    void baking.storage.set("hidden", [...hidden]);
+    void baking.storage.set("hiddenKinds", [...hidden]);
     showMoments();
   };
   find("kinds").append(button);
+}
+const onlyOf = find<HTMLSelectElement>("only");
+onlyOf.onchange = () => {
+  only = onlyOf.value;
+  showMoments();
+};
+
+/** How many of each there are, and who can be chosen. */
+function showFilters({ events, plays = [], players }: Analysis): void {
+  for (const button of find("kinds").querySelectorAll<HTMLElement>("[data-kind]")) {
+    const count = [...events, ...plays].filter(({ kind }) => kind === button.dataset.kind).length;
+    button.querySelector("b")?.replaceChildren(String(count));
+    button.hidden = count === 0;
+  }
+  const names = players.filter(({ team }) => team === 0 || team === 1).map(({ name }) => name);
+  if (!names.includes(only)) only = "";
+  update(onlyOf, names, () => [option("", text.everybody), ...names.map((name) => option(name, name))]);
+  onlyOf.value = only;
 }
 
 // The map
 
 const mapOf = find<HTMLSelectElement>("map-of");
-const BOTH = "both";
 let mapChoices = "";
 /** What the map shows now. */
 let drawn = "";
@@ -250,92 +347,10 @@ function showMapChoices(analysis: Analysis): void {
 }
 
 /** The part of the paths that the user looks at, in steps. */
-function period(): [from: number, to: number] {
-  if (mapTime.value === "match") return [0, Infinity];
+function period(): Period {
+  if (mapTime.value === "match") return WHOLE;
   const to = Math.ceil((position ?? 0) * PATH.perSecond);
   return [mapTime.value === "last" ? Math.max(to - LAST_SECONDS * PATH.perSecond, 0) : 0, to];
-}
-
-function gridOf({ player, team, cells }: Presence, all: Presence[], spread?: number): Grid {
-  const paths = all
-    .filter((other) => other.team === team && (player === "" || other.player === player))
-    .flatMap(({ path }) => (path ? [path.slice(...period())] : []));
-  if (paths.length) return smooth(spent(paths), spread);
-  // Kept before, or from a PC that is not up to date. The cells were evened out.
-  return smooth({ ...GRID, values: cells.map((cell) => (cell / 99) ** (1 / 0.65)) });
-}
-
-type Color = number[];
-
-function colorOf(name: string): Color {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16));
-}
-
-/** From the ground of the field to this color, then beyond when `end` is more than 1. */
-function shades(name: string, count: number, end = 1.3): Color[] {
-  const [ground, color, text] = [colorOf("--ground"), colorOf(name), colorOf("--text")];
-  const mixed = (from: Color, to: Color, part: number) =>
-    from.map((value, at) => Math.round(value + ((to[at] ?? 0) - value) * part));
-  return Array.from({ length: count }, (_, level) => {
-    const part = ((level + 1) / count) * end;
-    return part <= 1 ? mixed(ground, color, part) : mixed(color, text, (part - 1) * 2);
-  });
-}
-
-/** The colors of the map, with words on both sides. */
-function scale(before: string, colors: Color[], after: string): HTMLElement {
-  const steps = create("div");
-  steps.append(
-    ...(before ? [create("span", "", before)] : []),
-    ...colors.map((color) => {
-      const step = create("i");
-      step.style.background = `rgb(${color.join(" ")})`;
-      return step;
-    }),
-    create("span", "", after),
-  );
-  return steps;
-}
-
-function drawHeat(presence: Presence[]): void {
-  const canvas = find<HTMLCanvasElement>("heat");
-  const pen = canvas.getContext("2d");
-  // Smaller while the cursor moves, to keep up with it.
-  const [width, height] = isHeld() ? [384, 262] : [960, 656];
-  canvas.width = width;
-  canvas.height = height;
-  const [blue, orange] = [0, 1].map((team) =>
-    presence.find((layer) => layer.team === team && layer.player === ""),
-  );
-  const layer = presence[Number(mapOf.value)];
-  let picture: Uint8Array;
-  let colors: Color[];
-  if (mapOf.value === BOTH && blue && orange) {
-    const [ofBlue, ofOrange, contested] = [shades("--blue", SIDES, 1), shades("--orange", SIDES, 1), colorOf("--contested")];
-    colors = [...ofBlue, ...ofOrange, contested];
-    picture = sides(gridOf(blue, presence, WIDE), gridOf(orange, presence, WIDE), width, height);
-    find("map-scale").replaceChildren(
-      scale("", ofBlue, text.blue),
-      scale("", ofOrange, text.orange),
-      scale("", [contested], text.contested),
-    );
-  } else if (layer) {
-    colors = shades(layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange", LEVELS);
-    picture = levels(gridOf(layer, presence, mapTime.value === "last" ? WIDE : SPREAD), width, height);
-    find("map-scale").replaceChildren(scale(text.littleTime, colors, text.muchTime));
-  } else return;
-  const image = new ImageData(width, height);
-  for (let at = 0; at < picture.length; at++) {
-    const color = colors[(picture[at] ?? 0) - 1];
-    if (!color) continue;
-    const [red = 0, green = 0, blue = 0] = color;
-    image.data[at * 4] = red;
-    image.data[at * 4 + 1] = green;
-    image.data[at * 4 + 2] = blue;
-    image.data[at * 4 + 3] = 255;
-  }
-  pen?.putImageData(image, 0, 0);
 }
 
 function showMap(): void {
@@ -360,7 +375,15 @@ function showMap(): void {
     presenceKey = JSON.stringify(presence);
   }
   const drawing = live ? "" : [mapOf.value, ...period(), colorOf("--ground"), isHeld(), presenceKey].join(" ");
-  if (drawing && drawing !== drawn) drawHeat(analysis.presence);
+  if (drawing && drawing !== drawn) {
+    drawHeat(find("heat"), find("map-scale"), {
+      presence: analysis.presence,
+      of: mapOf.value,
+      period: period(),
+      quick: isHeld(),
+      isShort: mapTime.value === "last",
+    });
+  }
   drawn = drawing;
   const dots = live
     ? analysis.touches.filter(([, , team]) => mapOf.value === "all" || String(team) === mapOf.value)
@@ -379,84 +402,94 @@ function showMap(): void {
 
 mapOf.onchange = showMap;
 find("field").setAttribute("aria-label", text.field);
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showMap);
-
-// The teams
-
-const percent = (value: number) => `${Math.round(value * 100)} %`;
-const COMPARED: { name: string; of: keyof TeamFigures; write: (value: number) => string }[] = [
-  { name: text.teamBoost, of: "boost", write: (value) => Math.round(value).toLocaleString(language) },
-  { name: text.teamSpeed, of: "speed", write: (value) => `${Math.round(value)} km/h` },
-  { name: text.possession, of: "possession", write: percent },
-  { name: text.territory, of: "territory", write: percent },
-];
-
-function showTeams({ teams, control }: Analysis, isReplay: boolean): void {
-  const rows = COMPARED.flatMap(({ name, of, write }) => {
-    // Better than the estimate, and never beside it: they are not the same thing.
-    if (of === "possession" && control) return [controlRow(control)];
-    const [blue, orange] = [teams?.[0][of] ?? null, teams?.[1][of] ?? null];
-    if (blue === null || orange === null) return [];
-    const row = create("div");
-    const bar = create("dd", "bar");
-    const part = create("div");
-    part.style.width = `${blue + orange === 0 ? 50 : (blue / (blue + orange)) * 100}%`;
-    bar.append(part);
-    bar.setAttribute("aria-hidden", "true");
-    // Both parts of a whole add up to 100 once rounded.
-    const left = write === percent ? 1 - Math.round(blue * 100) / 100 : orange;
-    row.append(create("dt", "", name), create("dd", "blue", write(blue)), bar, create("dd", "orange", write(left)));
-    return [row];
-  });
-  find("teams-card").hidden = rows.length === 0;
-  find("teams").replaceChildren(...rows);
-  find("teams-note").textContent = [
-    teams?.[0].boost == null || teams[1].boost === null ? text.playingNote : text.boostNote,
-    control
-      ? text.controlNote(percent(control.contested), percent(control.free))
-      : isReplay
-        ? text.possessionNote
-        : text.estimateNote,
-  ].join(" ");
-}
-
-function controlRow({ blue, orange }: Control): HTMLElement {
-  const row = create("div");
-  const name = create("dt", "", text.control);
-  const bar = create("dd", "bar");
-  const [ofBlue, neutral] = [create("div"), create("div", "neutral")];
-  ofBlue.style.width = `${blue * 100}%`;
-  // What is left once both are rounded, so that they add up.
-  const rest = 100 - Math.round(blue * 100) - Math.round(orange * 100);
-  neutral.style.width = `${(1 - blue - orange) * 100}%`;
-  neutral.textContent = `${text.neutral} ${rest} %`;
-  bar.append(ofBlue, neutral);
-  row.append(name, create("dd", "blue", percent(blue)), bar, create("dd", "orange", percent(orange)));
-  return row;
-}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  showMap();
+  showPlayers();
+});
 
 // The players
 
-function showPlayers({ players }: Analysis): void {
-  const sorted = players
-    .filter(({ team }) => team === 0 || team === 1)
-    .toSorted((a, b) => (a.team ?? 0) - (b.team ?? 0) || b.score - a.score);
-  find("players-card").hidden = sorted.length === 0;
-  find("players").replaceChildren(
-    ...sorted.map(({ name, team, bot, score, goals, assists, saves, shots, boost, speed }) => {
-      const row = create("tr");
-      const who = create("th", "", bot ? `${name} (${text.bot})` : name);
-      who.scope = "row";
-      who.style.color = teamColor(team);
-      const numbers = [score, goals, assists, saves, shots, boost, speed];
-      row.append(
-        who,
-        ...numbers.map((value) => create("td", "", value == null ? "–" : String(Math.round(value)))),
-      );
-      return row;
-    }),
-  );
+/** The one whose page is open. */
+let opened = "";
+let theme: Theme["id"] = "main";
+let sorting: Sorting | null = null;
+let cardMap = "";
+
+function open(player: string): void {
+  opened = player;
+  showPlayers();
+  showMoments();
 }
+find("all-players").onclick = () => open("");
+
+for (const { id } of THEMES) {
+  const button = create("button", "", text.themes[id]);
+  button.dataset.theme = id;
+  button.onclick = () => {
+    theme = id;
+    sorting = null;
+    showPlayers();
+  };
+  find("themes").append(button);
+}
+
+function showPlayers(): void {
+  const analysis = shown?.analysis;
+  if (!analysis) return;
+  const players = playersOf(analysis);
+  const themes = themesOf(players);
+  const current = themes.find(({ id }) => id === theme) ?? themes[0];
+  const player = players.find(({ name }) => name === opened);
+  if (!player) opened = "";
+  find("players-card").hidden = player !== undefined || !current;
+  find("player-card").hidden = !player;
+  if (player) {
+    showCard({ name: find("player-name"), counts: find("player-counts"), figures: find("player-figures") }, player, players);
+    find("player-figures-card").hidden = find("player-figures").childElementCount === 0;
+    const layer = analysis.presence.findIndex((one) => one.player === player.name && one.team === player.team);
+    find("player-map").hidden = layer < 0;
+    const drawing = [subject, layer, colorOf("--ground")].join(" ");
+    if (layer >= 0 && drawing !== cardMap) {
+      drawHeat(find("player-heat"), null, { presence: analysis.presence, of: String(layer), period: WHOLE });
+    }
+    cardMap = drawing;
+    return;
+  }
+  if (!current) return;
+  find("themes").hidden = themes.length < 2;
+  for (const button of find("themes").querySelectorAll<HTMLElement>("[data-theme]")) {
+    button.hidden = !themes.some(({ id }) => id === button.dataset.theme);
+    button.setAttribute("aria-pressed", String(button.dataset.theme === current.id));
+  }
+  showTable(find("players"), players, current, sorting, {
+    open,
+    sort: (column) => {
+      sorting = { column, ascending: sorting?.column === column && !sorting.ascending };
+      showPlayers();
+    },
+  });
+  find("players-note").textContent = `${analysis.measuring ? text.measuringNote : text.themeNotes[current.id]} ${text.tableNote}`;
+}
+
+// The parts of the page
+
+const PARTS = ["summary", "players", "moments", "field"] as const;
+let part: (typeof PARTS)[number] = "summary";
+function showPart(): void {
+  for (const id of PARTS) {
+    find(`part-${id}`).hidden = id !== part;
+    find(`tab-${id}`).setAttribute("aria-pressed", String(id === part));
+  }
+}
+for (const id of PARTS) {
+  find(`tab-${id}`).onclick = () => {
+    part = id;
+    // A second click goes back to all the players.
+    open("");
+    showPart();
+  };
+}
+showPart();
 
 // The whole page
 
@@ -467,6 +500,7 @@ function show(next: Shown): void {
   if (now !== subject) {
     position = null;
     heldUntil = 0;
+    opened = "";
   }
   // A match that begins right after another has the same place.
   if (kind === "live" && (analysis?.events.length ?? 0) < (shown?.analysis?.events.length ?? 0)) {
@@ -475,10 +509,10 @@ function show(next: Shown): void {
   subject = now;
   shown = next;
   if (kind === "live") {
-    const last = moments().at(-1);
+    const last = items(analysis ?? { events: [] }, hidden).findLast(({ kind }) => !isPlay(kind));
     // The last one, unless the user looks at another.
-    if (selected === null || selected === lastSeen) selected = last?.main ?? null;
-    lastSeen = last?.main ?? null;
+    if (selected === null || selected === lastSeen) selected = last?.id ?? null;
+    lastSeen = last?.id ?? null;
   }
   follow(source);
 
@@ -514,8 +548,9 @@ function show(next: Shown): void {
   find("nets-note").textContent = isReplay ? text.netsReplayNote : text.netsLiveNote;
   find("nets-card").hidden = isReplay && !analysis.complete;
   showMap();
-  showTeams(analysis, isReplay);
-  showPlayers(analysis);
+  find("teams-card").hidden = !showTeams(find("teams"), find("teams-note"), analysis, isReplay);
+  showPlayers();
+  showFilters(analysis);
   showMoments();
 }
 let lastSeen: number | null = null;

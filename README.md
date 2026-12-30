@@ -174,5 +174,5 @@ to lose.
 ## Licence
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). The decoder contains boxcars and subtr-actor,
-under the MIT licence, the download follows the work of [rlapi](https://github.com/dank/rlapi), and the page has the Barlow font, under the SIL Open Font License: see
+under the MIT licence, the download follows the work of [rlapi](https://github.com/dank/rlapi), and the page has the Barlow and Anton fonts, under the SIL Open Font License: see
 [`web/licenses`](web/licenses).

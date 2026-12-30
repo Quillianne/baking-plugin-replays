@@ -385,6 +385,7 @@ export interface Inputs {
   propose: { source: string };
   open: { source?: string; name: string; evenPlaying?: boolean };
   go: { seconds: number; source?: string; player?: string | null; team?: number | null };
+  startsOnMe: { source?: string } | null;
   configure: Partial<Settings>;
   pressKey: { key: string };
   show: { source?: string; name?: string; analysis?: Analysis; open?: boolean };

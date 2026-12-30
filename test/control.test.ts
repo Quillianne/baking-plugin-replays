@@ -8,9 +8,9 @@ function decoded(frames: number, at: (frame: number) => [number, number], play: 
   const cars = [0, 1].map((index) =>
     Float32Array.from({ length: frames * 3 }, (_, i) => (i % 3 === 0 ? (at(Math.floor(i / 3))[index] ?? NaN) : 0)),
   );
-  const players = [0, 1].map((team) => ({ name: `${team}`, team, boost: 0, seconds: 0, speeds: 0 }));
+  const players = [0, 1].map((team) => ({ name: `${team}`, team, boost: 0, seconds: 0, speeds: 0, demolitions: null, touches: null }));
   return {
-    frames, players, events: [], clock: [], playSeconds: 0, play, possession: [0, 0], territory: [0, 0],
+    frames, players, events: [], clock: [], playlist: null, playSeconds: 0, play, possession: [0, 0], territory: [0, 0],
     ball: new Float32Array(frames * 6), cars,
   };
 }

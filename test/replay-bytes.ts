@@ -13,6 +13,13 @@ export interface Sample {
   title?: string;
   guid?: string;
   date?: string;
+  /** Milliseconds since 1970. */
+  startedAt?: number;
+  type?: string;
+  seconds?: number;
+  /** As the game writes it: -1 when the match was not finished. */
+  winner?: number;
+  forfeit?: boolean;
   score?: [number, number];
   frames?: number;
   goals?: { frame: number; player: string; team: number }[];
@@ -24,6 +31,11 @@ export function replayBytes({
   title,
   guid,
   date,
+  startedAt,
+  type,
+  seconds,
+  winner,
+  forfeit,
   score = [0, 0],
   frames = 9000,
   goals = [],
@@ -36,6 +48,12 @@ export function replayBytes({
   }
   if (guid !== undefined) properties.push(["MatchGUID", "StrProperty", guid]);
   if (date !== undefined) properties.push(["Date", "StrProperty", date]);
+  if (startedAt !== undefined) properties.push(["MatchStartEpoch", "QWordProperty", startedAt / 1000]);
+  if (type !== undefined) properties.push(["MatchType", "NameProperty", type]);
+  if (seconds !== undefined) properties.push(["TotalSecondsPlayed", "FloatProperty", seconds]);
+  // The game leaves out a zero.
+  if (winner) properties.push(["WinningTeam", "IntProperty", winner]);
+  if (forfeit) properties.push(["bForfeit", "BoolProperty", true]);
   score.forEach((value, team) => {
     if (value > 0) properties.push([`Team${team}Score`, "IntProperty", value]);
   });

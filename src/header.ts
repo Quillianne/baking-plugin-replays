@@ -15,6 +15,14 @@ export interface ReplayHeader {
   guid: string | null;
   /** When it was played, by the clock of the PC that saved it. */
   playedAt: number | null;
+  /** When it began, by the clock of the game's servers. Missing from old files. */
+  startedAt: number | null;
+  /** Such as `Online`, `Private`, `Tournament` or `Training`. */
+  type: string | null;
+  /** On the clock of the match, with overtime. Missing from old files. */
+  secondsPlayed: number | null;
+  /** The team that won, or `null` without one. */
+  winner: number | null;
   /** Blue then orange. The game leaves out a score of zero. */
   score: [number, number];
   frames: number;
@@ -58,6 +66,9 @@ export function parseHeader(file: Buffer): ReplayHeader {
   reader.text();
   const found = reader.properties();
 
+  const epoch = found.get("MatchStartEpoch");
+  const score: [number, number] = [number(found, "Team0Score"), number(found, "Team1Score")];
+
   const goals = list(found, "Goals").map((goal) => ({
     frame: number(goal, "frame"),
     player: text(goal, "PlayerName") ?? "",
@@ -68,7 +79,11 @@ export function parseHeader(file: Buffer): ReplayHeader {
     map: text(found, "MapName"),
     guid: text(found, "MatchGUID"),
     playedAt: date(text(found, "Date")),
-    score: [number(found, "Team0Score"), number(found, "Team1Score")],
+    startedAt: typeof epoch === "bigint" && epoch > 0n ? Number(epoch) * 1000 : null,
+    type: text(found, "MatchType"),
+    secondsPlayed: number(found, "TotalSecondsPlayed") || null,
+    winner: winner(found, score),
+    score,
     frames: number(found, "NumFrames"),
     framesPerSecond: number(found, "RecordFPS") || 30,
     goals,
@@ -87,6 +102,15 @@ export function parseHeader(file: Buffer): ReplayHeader {
       shots: number(player, "Shots"),
     })),
   };
+}
+
+/** The score does not tell it when a team gave up, or when the match was not finished. */
+function winner(found: Properties, [blue, orange]: [number, number]): number | null {
+  const told = found.get("WinningTeam");
+  if (typeof told === "number") return told === 0 || told === 1 ? told : null;
+  // Like the scores, the game leaves out a zero, which is the blue team.
+  if (found.get("bForfeit") === 1) return 0;
+  return blue === orange ? null : blue > orange ? 0 : 1;
 }
 
 function number(from: Properties, key: string): number {

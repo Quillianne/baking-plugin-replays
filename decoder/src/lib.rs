@@ -16,6 +16,14 @@ const COUNTERS: [(&str, &str); 6] = [
     ("MatchShots", "shot"),
     ("MatchCrossbarHits", "crossbar"),
 ];
+/// The gauge of the game goes from 0 to 255, and lasts three seconds.
+const FULL_TANK: f32 = 255.0;
+const BURN: f32 = FULL_TANK / 3.0;
+/// Between two values of the file, the gauge is only known this well. A larger
+/// difference is a pad or a new car.
+const DRIFT: f32 = 8.0;
+/// From the unit of the game, per second, to km/h.
+const KMH: f32 = 0.036;
 /// The same demolition is announced several times.
 const SAME_DEMOLITION: usize = 90;
 
@@ -28,6 +36,24 @@ pub struct Decoded {
     pub ball: Vec<[f32; 6]>,
     /// For each player, their place at each frame.
     pub cars: Vec<Vec<[f32; 3]>>,
+}
+
+/// The part of a car that boosts.
+#[derive(Default)]
+struct Tank {
+    car: Option<i32>,
+    left: f32,
+    /// Odd while it works.
+    active: u8,
+}
+
+/// What a player did while the ball was in play.
+#[derive(Default, Clone, Copy)]
+struct Drive {
+    boost: f32,
+    /// Seconds with a car, and the sum of its speeds over them.
+    seconds: f32,
+    speeds: f32,
 }
 
 #[derive(Default)]
@@ -80,6 +106,14 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let player_name = object("Engine.PlayerReplicationInfo:PlayerName");
     let player_team = object("Engine.PlayerReplicationInfo:Team");
     let car_player = object("Engine.Pawn:PlayerReplicationInfo");
+    let car_of_part = object("TAGame.CarComponent_TA:Vehicle");
+    let part_active = object("TAGame.CarComponent_TA:ReplicatedActive");
+    // Older files have the first one, newer files the second.
+    let old_boost = object("TAGame.CarComponent_Boost_TA:ReplicatedBoostAmount");
+    let new_boost = object("TAGame.CarComponent_Boost_TA:ReplicatedBoost");
+    let hit_team = object("TAGame.Ball_TA:HitTeamNum");
+    let was_hit = object("TAGame.GameEvent_Soccar_TA:bBallHasBeenHit");
+    let phase = object("TAGame.GameEvent_TA:ReplicatedStateName");
     let body = object("TAGame.RBActor_TA:ReplicatedRBState");
     // Files from before 2018 count in another unit.
     let unit = if replay.net_version.unwrap_or(0) < 5 {
@@ -97,6 +131,16 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut ball_state = [f32::NAN; 6];
     let mut counted: HashMap<(usize, &str), i32> = HashMap::new();
     let mut demolitions: HashMap<(i32, i32), usize> = HashMap::new();
+    let mut tanks: HashMap<i32, Tank> = HashMap::new();
+    let mut speeds: HashMap<i32, f32> = HashMap::new();
+    let mut drives: Vec<Drive> = Vec::new();
+    // Neither during a countdown, nor between a goal and the next kick-off.
+    let mut in_play = false;
+    let mut hit = false;
+    let mut last_team: Option<usize> = None;
+    let mut play_seconds = 0.0;
+    let mut possession = [0.0_f32; 2];
+    let mut territory = [0.0_f32; 2];
     let mut events = Vec::new();
     let mut ball_track = Vec::with_capacity(network.frames.len());
     let mut car_tracks: Vec<Vec<[f32; 3]>> = Vec::new();
@@ -104,6 +148,8 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     for (at, frame) in network.frames.iter().enumerate() {
         for actor in &frame.deleted_actors {
             places.remove(&actor.0);
+            speeds.remove(&actor.0);
+            tanks.remove(&actor.0);
             if ball == Some(actor.0) {
                 ball = None;
                 ball_state = [f32::NAN; 6];
@@ -112,6 +158,8 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         for actor in &frame.new_actors {
             let (id, object) = (actor.actor_id.0, actor.object_id.0);
             places.remove(&id);
+            speeds.remove(&id);
+            tanks.remove(&id);
             cars.remove(&id);
             if balls.contains_key(&object) {
                 ball = Some(id);
@@ -145,6 +193,59 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         }
 
         let driver = |car: i32| players.by_actor.get(cars.get(&car)?).copied();
+        drives.resize(players.known.len(), Drive::default());
+        let mut burn = |tank: &Tank, amount: f32| {
+            if let Some(player) = tank.car.and_then(driver) {
+                drives[player].boost += amount;
+            }
+        };
+        for tank in tanks
+            .values_mut()
+            .filter(|tank| in_play && tank.active % 2 == 1)
+        {
+            let used = tank.left.min(BURN * frame.delta);
+            tank.left -= used;
+            burn(tank, used);
+        }
+        for update in &frame.updated_actors {
+            let (id, object) = (update.actor_id.0, update.object_id.0);
+            let left = match &update.attribute {
+                Attribute::Byte(left) if object == old_boost => *left,
+                Attribute::ReplicatedBoost(boost) if object == new_boost => boost.boost_amount,
+                Attribute::Byte(active) if object == part_active => {
+                    tanks.entry(id).or_default().active = *active;
+                    continue;
+                }
+                Attribute::ActiveActor(car) if object == car_of_part && car.active => {
+                    tanks.entry(id).or_default().car = Some(car.actor.0);
+                    continue;
+                }
+                Attribute::Byte(team) if object == hit_team => {
+                    last_team = Some(usize::from(*team)).filter(|team| *team < 2);
+                    continue;
+                }
+                Attribute::Boolean(value) if object == was_hit => {
+                    hit = *value;
+                    continue;
+                }
+                Attribute::Int(name) if object == phase => {
+                    let name = replay.names.get(*name as usize);
+                    let now = name.is_some_and(|name| name == "Active");
+                    // The team that scored keeps nothing.
+                    hit &= now;
+                    in_play = now;
+                    continue;
+                }
+                _ => continue,
+            };
+            let tank = tanks.entry(id).or_default();
+            let left = f32::from(left);
+            let missed = tank.left - left;
+            if in_play && missed.abs() <= DRIFT {
+                burn(tank, missed);
+            }
+            tank.left = left;
+        }
         for update in &frame.updated_actors {
             let (id, object) = (update.actor_id.0, update.object_id.0);
             let demolition = match &update.attribute {
@@ -163,15 +264,17 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
                 Attribute::RigidBody(state) if object == body => {
                     let at = state.location;
                     let place = [at.x * unit, at.y * unit, at.z * unit];
+                    let speed = state.linear_velocity.map_or([0.0; 3], |speed| {
+                        let unit = if unit > 1.0 { 10.0 } else { 1.0 };
+                        [speed.x * unit, speed.y * unit, speed.z * unit]
+                    });
                     if ball == Some(id) {
-                        let speed = state.linear_velocity.map_or([0.0; 3], |speed| {
-                            let unit = if unit > 1.0 { 10.0 } else { 1.0 };
-                            [speed.x * unit, speed.y * unit, speed.z * unit]
-                        });
                         ball_state[..3].copy_from_slice(&place);
                         ball_state[3..].copy_from_slice(&speed);
                     } else {
                         places.insert(id, place);
+                        let [x, y, z] = speed;
+                        speeds.insert(id, (x * x + y * y + z * z).sqrt() * KMH);
                     }
                     None
                 }
@@ -195,6 +298,17 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         }
 
         ball_track.push(ball_state);
+        if in_play {
+            play_seconds += frame.delta;
+            if let (true, Some(team)) = (hit, last_team) {
+                possession[team] += frame.delta;
+            }
+            // The blue team defends the negative side.
+            let y = ball_state[1];
+            if y != 0.0 && !y.is_nan() {
+                territory[usize::from(y < 0.0)] += frame.delta;
+            }
+        }
         // Those who came later were nowhere until then.
         car_tracks.resize_with(players.known.len(), || vec![NOWHERE; at]);
         for track in &mut car_tracks {
@@ -203,17 +317,38 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         for (car, place) in &places {
             if let Some(player) = driver(*car) {
                 car_tracks[player][at] = *place;
+                if in_play {
+                    drives[player].seconds += frame.delta;
+                    drives[player].speeds += speeds.get(car).unwrap_or(&0.0) * frame.delta;
+                }
             }
         }
     }
 
+    drives.resize(players.known.len(), Drive::default());
     let known: Vec<_> = players
         .known
         .iter()
-        .map(|(name, team)| json!({ "name": name, "team": team }))
+        .zip(&drives)
+        .map(|((name, team), drive)| {
+            json!({
+                "name": name,
+                "team": team,
+                "boost": drive.boost / FULL_TANK * 100.0,
+                "seconds": drive.seconds,
+                "speeds": drive.speeds,
+            })
+        })
         .collect();
     Ok(Decoded {
-        story: json!({ "frames": ball_track.len(), "players": known, "events": events }),
+        story: json!({
+            "frames": ball_track.len(),
+            "players": known,
+            "events": events,
+            "playSeconds": play_seconds,
+            "possession": possession,
+            "territory": territory,
+        }),
         ball: ball_track,
         cars: car_tracks,
     })

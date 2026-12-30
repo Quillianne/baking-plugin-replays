@@ -890,6 +890,41 @@ dialog[open] {
   gap: 14px;
 }
 
+#download {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+#download input[type="number"] {
+  width: 110px;
+}
+
+.warning {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
 .setting {
   display: flex;
   align-items: flex-start;

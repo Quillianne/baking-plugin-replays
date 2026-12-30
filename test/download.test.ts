@@ -142,8 +142,11 @@ test("leaves out what cannot be a match, and keeps the last one first", () => {
 
 test("downloads only from a safe address", async () => {
   await assert.rejects(download("http://example.org/a"));
-  const get = async () => new Response("replay");
-  assert.equal((await download("https://example.org/a", get)).toString(), "replay");
+  const asked: string[] = [];
+  const get = async (url: unknown) => (asked.push(String(url)), new Response("replay"));
+  await download("http://api.rlpp.psynet.gg/Match.replay?Signature=a%2Fb", get as typeof fetch);
+  assert.deepEqual(asked, ["https://api.rlpp.psynet.gg/Match.replay?Signature=a%2Fb"]);
+  assert.equal((await download("https://example.org/a", get as typeof fetch)).toString(), "replay");
 });
 
 test("knows the builds of the game", async (context) => {

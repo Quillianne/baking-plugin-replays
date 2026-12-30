@@ -186,8 +186,11 @@ export function readMatches({ Matches }: Record<string, unknown>): PastMatch[] {
 
 /** Its content, checked by the caller before it is kept. */
 export async function download(url: string, get: typeof fetch = fetch): Promise<Buffer> {
-  if (new URL(url).protocol !== "https:") throw new Error("the address of the replay is not safe");
-  const response = await get(url, { signal: AbortSignal.timeout(60_000) });
+  const address = new URL(url);
+  // The servers give an address without encryption, and answer with it too.
+  if (address.hostname.endsWith(".psynet.gg")) address.protocol = "https:";
+  if (address.protocol !== "https:") throw new Error("the address of the replay is not safe");
+  const response = await get(address, { signal: AbortSignal.timeout(60_000) });
   if (!response.ok || !response.body) throw new Error(`the replay could not be downloaded (${response.status})`);
   const parts: Uint8Array[] = [];
   let size = 0;

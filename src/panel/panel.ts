@@ -17,6 +17,7 @@ import { BOTH, WHOLE, colorOf, drawHeat, type Period } from "./map.ts";
 import { clockText, create, find, option, teamColor, update } from "./page.ts";
 import { THEMES, playersOf, showCard, showTable, themesOf, type Sorting, type Theme } from "./players.ts";
 import { showTeams } from "./teams.ts";
+import { followDownload } from "./download.ts";
 import { language, notice, text, translatePage } from "./text.ts";
 import { showToolbar } from "./toolbar.ts";
 
@@ -714,6 +715,8 @@ baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings)
   viewOfMoment.checked = settings.viewOfMoment;
   find("start-on-me-note").textContent = settings.knowsMe ? text.startOnMeNote : text.unknownMe;
 });
+
+followDownload(baking, call);
 
 addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement;

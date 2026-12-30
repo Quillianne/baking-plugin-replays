@@ -19,6 +19,7 @@ const en = {
   lasting: "Stay signed in for longer",
   steps: ["Open the page of Epic and sign in. Your password never comes here.", "It then shows a few lines of text. Copy all of it.", "Paste it here at once: it only works for a few minutes, and once."],
   open: "Open the page of Epic",
+  address: "If nothing opens, copy this address into your browser",
   paste: "What Epic shows",
   link: "Link my account",
   lastingNote: "This lasts a year, and starts again each time it is used, so you will rarely have to sign in again. But it gives the same access as the Epic launcher, far beyond the game: someone who steals it could use it for a long time. Your system keeps it locked on this PC, which does not stop a virus already there. Never show or send the text of Epic to anyone.",
@@ -62,6 +63,7 @@ const fr: typeof en = {
   lasting: "Rester connecté plus longtemps",
   steps: ["Ouvre la page d’Epic et connecte-toi. Ton mot de passe ne passe jamais par ici.", "Elle affiche ensuite quelques lignes de texte. Copie tout.", "Colle-les ici sans attendre : elles ne marchent que quelques minutes, et une seule fois."],
   open: "Ouvrir la page d’Epic",
+  address: "Si rien ne s’ouvre, copie cette adresse dans ton navigateur",
   paste: "Ce qu’Epic affiche",
   link: "Relier mon compte",
   lastingNote: "Cet accès dure un an et repart pour un an à chaque utilisation : tu devras rarement te reconnecter. Mais il donne le même accès que le lanceur Epic, bien au-delà du jeu : si quelqu’un le vole, il pourrait s’en servir longtemps. Ton système le garde chiffré sur ce PC, ce qui n’arrête pas un virus déjà présent. Ne montre et n’envoie le texte d’Epic à personne.",
@@ -133,11 +135,21 @@ export function followDownload(
     page.rel = "noreferrer";
     return page;
   };
+  /** Not every app or system manages to open a browser. */
+  const addressOfEpic = (url: string) => {
+    const label = create("label", "soft small address", text.address);
+    const address = create("input");
+    address.readOnly = true;
+    address.value = url;
+    address.onfocus = () => address.select();
+    label.append(address);
+    return label;
+  };
 
   const signIn = ({ invitation, working }: DownloadState): HTMLElement[] => {
     if (invitation) {
       const cancel = button(text.cancel, () => void call("unlinkDownload", null));
-      return [create("p", "", text.code(invitation.code)), row(pageOfEpic(invitation.url), cancel)];
+      return [create("p", "", text.code(invitation.code)), row(pageOfEpic(invitation.url), cancel), addressOfEpic(invitation.url)];
     }
     const limited = button(text.signIn, () => void call("linkDownload", {}), "main");
     const steps = create("ol");
@@ -159,6 +171,7 @@ export function followDownload(
       create("p", "warning small", text.lastingNote),
       steps,
       row(pageOfEpic(SIGN_IN)),
+      addressOfEpic(SIGN_IN),
       row(input, link),
     );
     return [row(limited), soft(text.limitedNote), lasting];

@@ -903,6 +903,12 @@ dialog[open] {
   width: 110px;
 }
 
+.address input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+
 #download details > * + * {
   margin-top: 12px;
 }

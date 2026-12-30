@@ -23,6 +23,7 @@ const MINUTE = 60_000;
 const AFTER_GAME = MINUTE;
 /** When the app starts, unless it was just done. */
 const NOT_BEFORE = 60 * MINUTE;
+const BEFORE_AGAIN = 5_000;
 /** A new version of the game may be known since. */
 const AFTER_REFUSAL = 12 * 60 * MINUTE;
 /** It lasts 8 hours. */
@@ -71,6 +72,8 @@ export interface Tools {
   placed: (names: string[]) => void;
   changed: () => void;
   warn: (message: string) => void;
+  /** Before asking again after a refusal. */
+  pause?: number;
 }
 
 const SECRET = "epic";
@@ -298,11 +301,11 @@ export class Downloader {
       return await this.#tools.matches(pass, version ?? KNOWN);
     } catch (error) {
       if (!(error instanceof NotAccepted)) throw error;
+      // They also refuse now and then for no lasting reason: trying once more is enough.
       const latest = await this.#tools.latest();
-      const tried = version ?? KNOWN;
-      if (!latest || (latest.game === tried.game && latest.secret === tried.secret)) throw error;
-      const matches = await this.#tools.matches(pass, latest);
-      this.#kept.version = latest;
+      await new Promise((resolve) => setTimeout(resolve, this.#tools.pause ?? BEFORE_AGAIN));
+      const matches = await this.#tools.matches(pass, latest ?? version ?? KNOWN);
+      if (latest) this.#kept.version = latest;
       return matches;
     }
   }

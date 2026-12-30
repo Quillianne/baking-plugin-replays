@@ -12,10 +12,11 @@ import {
   type Settings,
   type Shown,
 } from "../contract.ts";
+import { clockAt } from "../clock.ts";
 import { LEAD } from "../lead.ts";
 import { EVENT_KINDS, PLAY_KINDS, highlights, isPlay, items, type Item, type ItemKind } from "./items.ts";
 import { BOTH, WHOLE, colorOf, drawHeat, type Period } from "./map.ts";
-import { clockText, create, find, option, teamColor, update } from "./page.ts";
+import { create, find, option, teamColor, update } from "./page.ts";
 import { prepareMe } from "./me.ts";
 import { THEMES, playersOf, showCard, showTable, themesOf, type Sorting, type Theme } from "./players.ts";
 import { showTeams } from "./teams.ts";
@@ -81,6 +82,9 @@ function length(): number {
   return Math.max(seconds ?? 0, events.at(-1)?.seconds ?? 0, 1);
 }
 
+/** On the clock of the match. */
+const timeOf = (seconds: number) => clockAt(shown?.analysis ?? {}, seconds);
+
 /** The game follows, when it shows this replay. */
 function select(item: Item): void {
   selected = item.id;
@@ -120,7 +124,7 @@ const everything = () => (shown?.analysis ? items(shown.analysis, new Set()) : [
 /** The same mark on the bar and in the nets. */
 function mark(event: Pick<Happening, "seconds" | "team"> & { kind: ItemKind }, name: string, item: Item): HTMLButtonElement {
   const button = create("button", `mark ${event.kind}`);
-  const title = `${clockText(event.seconds)} ${name}`;
+  const title = `${timeOf(event.seconds)} ${name}`;
   button.title = title;
   button.setAttribute("aria-label", title);
   button.setAttribute("aria-pressed", String(isSelected(item)));
@@ -134,13 +138,13 @@ const labels = ({ tags }: Item) => tags.map((tag) => create("span", "tag", text.
 
 /** One line for each, which goes to it. */
 function showList(list: HTMLElement, all: Item[]): void {
-  update(list, all, () =>
+  update(list, [all, all.map(({ seconds }) => timeOf(seconds))], () =>
     all.map((item) => {
       const button = create("button", `moment ${item.kind}`);
       button.style.setProperty("--team", teamColor(item.team));
       const words = create("span", "words");
       words.append(create("span", "", item.name), ...labels(item));
-      button.append(create("strong", "", clockText(item.seconds)), create("span", "sign"), words);
+      button.append(create("strong", "", timeOf(item.seconds)), create("span", "sign"), words);
       button.onclick = () => select(item);
       button.dataset.id = String(item.id);
       const line = create("li");
@@ -189,7 +193,7 @@ function showMoments(): void {
     );
   }
   const current = list.find(isSelected) ?? (selected === null ? undefined : everything().find(isSelected));
-  find("moment-time").textContent = clockText(current?.seconds ?? position ?? 0);
+  find("moment-time").textContent = timeOf(current?.seconds ?? position ?? 0);
   find("moment-name").textContent = current ? current.name : list.length ? "" : text.noMoment;
   find("moment-tags").replaceChildren(...(current ? labels(current) : []));
   const at = list.findIndex(isSelected);
@@ -206,14 +210,14 @@ function showHighlights(analysis: Analysis): void {
   const all = highlights(analysis);
   const list = find("highlights");
   find("highlights-card").hidden = all.length === 0;
-  update(list, all, () =>
+  update(list, [all, all.map(({ seconds }) => timeOf(seconds))], () =>
     all.map((item) => {
       const button = create("button", "moment");
       const words = create("span", "words");
       words.append(create("span", "", item.name), ...labels(item));
       button.style.setProperty("--team", teamColor(item.team));
       button.append(
-        create("strong", "", clockText(item.seconds)),
+        create("strong", "", timeOf(item.seconds)),
         create("span", "sign"),
         words,
         create("strong", "result", item.score),
@@ -235,8 +239,8 @@ function showPosition(): void {
   cursor.value = String(seconds);
   cursor.disabled = shown?.kind !== "replay";
   cursor.style.setProperty("--done", String(Math.min(seconds / length(), 1)));
-  cursor.setAttribute("aria-valuetext", clockText(seconds));
-  if (selected === null) find("moment-time").textContent = clockText(seconds);
+  cursor.setAttribute("aria-valuetext", timeOf(seconds));
+  if (selected === null) find("moment-time").textContent = timeOf(seconds);
 }
 
 const cursor = find<HTMLInputElement>("cursor");

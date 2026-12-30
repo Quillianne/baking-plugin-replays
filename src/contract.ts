@@ -106,6 +106,11 @@ export interface Presence {
   /** `null` for the ball. */
   team: number | null;
   cells: number[];
+  /**
+   * The cell of `PATH` where it was, `PATH.perSecond` times a second, or -1 when it was
+   * not on the field. Not for a whole team, and missing from what was kept before.
+   */
+  path?: number[];
 }
 
 /** A match told from its replay, or from what was seen live. */
@@ -220,3 +225,5 @@ export interface Inputs {
 export const FIELD = { length: 12_000, width: 8_192, goalLine: 5_120 };
 export const GOAL = { half: 892.755, height: 642.775 };
 export const GRID = { columns: 40, rows: 27 };
+/** Fine enough to draw any part of the match from it. */
+export const PATH = { columns: 160, rows: 108, perSecond: 5 };

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyse, cellOf } from "../src/analysis.ts";
+import { PATH } from "../src/contract.ts";
 import type { Decoded } from "../src/decode.ts";
 import type { ReplayHeader } from "../src/header.ts";
 import { aim, spot } from "../src/nets.ts";
@@ -89,9 +90,14 @@ test("counts the time spent in each part of the field", () => {
     ["", null], ["", 0], ["", 1], ["Brioche", 0], ["Éclair", 0], ["Bagel", 1],
   ]);
   // On the left, halfway down.
-  const cell = cellOf(0, -5000) ?? -1;
+  const cell = cellOf(0, -5000);
   assert.deepEqual([cell % 40, Math.floor(cell / 40)], [3, 13]);
   assert.equal(presence[0]?.cells[cell], 99);
+  // Five times a second, for thirty seconds.
+  const place = cellOf(0, -5000, PATH);
+  assert.deepEqual(presence.map(({ path }) => path?.length), [150, undefined, undefined, 150, 150, 150]);
+  assert.ok(presence[0]?.path?.every((cell) => cell === place));
+  assert.ok(presence[3]?.path?.every((cell) => cell === -1));
   assert.deepEqual(analyse({ ...header, map: "HoopsStadium_P" }, decoded([], () => null)).presence, []);
 });
 

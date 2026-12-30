@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { ReplayFolders, gameFolders, nameOf } from "../src/folders.ts";
+import { parseHeader } from "../src/header.ts";
+import { replayBytes } from "./replay-bytes.ts";
+
+const root = await mkdtemp(join(tmpdir(), "replays-"));
+after(() => rm(root, { recursive: true }));
+
+test("reads the header of a replay", () => {
+  const goals = [
+    { frame: 600, player: "Brioche", team: 0 },
+    { frame: 2700, player: "Größe ⚡", team: 1 },
+  ];
+  const highlights = [1200, 4000];
+  const numbers = { score: 420, goals: 1, assists: 0, saves: 2, shots: 3 };
+  const players = [
+    { name: "Brioche", account: "Steam|7656", team: 0, bot: false, ...numbers },
+    { name: "Éclair", account: "Epic|0123abcd", team: 0, bot: false, ...numbers },
+    { name: "Flan", account: null, team: 1, bot: true, ...numbers },
+  ];
+  const guid = "0123456789ABCDEF0123456789ABCDEF";
+  const date = "2026-12-28 21-14-05";
+  const file = replayBytes({ title: "Finale é", guid, date, score: [1, 1], goals, highlights, players });
+  assert.deepEqual(parseHeader(file), {
+    title: "Finale é",
+    map: "Stadium_P",
+    guid,
+    playedAt: new Date(2026, 11, 28, 21, 14, 5).getTime(),
+    score: [1, 1],
+    frames: 9000,
+    framesPerSecond: 30,
+    goals,
+    highlights,
+    players,
+  });
+});
+
+test("much of the header may be missing", () => {
+  const { title, guid, playedAt, score } = parseHeader(replayBytes({ score: [0, 3] }));
+  assert.deepEqual({ title, guid, playedAt, score }, { title: null, guid: null, playedAt: null, score: [0, 3] });
+});
+
+test("refuses a file that is cut short", () => {
+  assert.throws(() => parseHeader(replayBytes({}).subarray(0, 100)), /cut short/);
+});
+
+test("finds the replays of every folder, and nothing else", async () => {
+  const [steam, epic] = gameFolders([root]) as [string, string];
+  await mkdir(steam, { recursive: true });
+  await mkdir(epic, { recursive: true });
+  const save = async (path: string, bytes: Buffer, seconds: number) => {
+    await writeFile(path, bytes);
+    await utimes(path, seconds, seconds);
+  };
+  await save(join(steam, "old.replay"), replayBytes({ title: "Old" }), 1000);
+  await save(join(epic, "new.replay"), replayBytes({ title: "New" }), 3000);
+  await save(join(steam, "broken.replay"), Buffer.from("not a replay at all"), 2000);
+  await save(join(steam, "notes.txt"), Buffer.from("hello"), 4000);
+  await save(join(root, "outside.replay"), replayBytes({ title: "Outside" }), 5000);
+
+  const replays = new ReplayFolders([steam, epic, steam, join(root, "missing")]);
+  assert.deepEqual(
+    (await replays.list(10)).map(({ name, header }) => [name, header?.title]),
+    [
+      ["new", "New"],
+      ["broken", undefined],
+      ["old", "Old"],
+    ],
+  );
+  assert.equal((await replays.list(1)).length, 1);
+  assert.equal((await replays.find("OLD"))?.header?.title, "Old");
+  assert.equal(await replays.find("nothing"), null);
+  assert.equal(await replays.find("../../../../../outside"), null);
+
+  // The same file saved again is read again.
+  await save(join(steam, "old.replay"), replayBytes({ title: "Renamed" }), 5000);
+  assert.equal((await replays.find("old"))?.header?.title, "Renamed");
+});
+
+test("knows the name of a replay from its path", () => {
+  assert.equal(nameOf("C:\\Users\\a\\Demos\\0A1B.replay"), "0A1B");
+  assert.equal(nameOf("0A1B"), "0A1B");
+});

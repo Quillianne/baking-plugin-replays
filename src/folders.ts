@@ -1,0 +1,164 @@
+/**
+ * Finds the replays saved by the game of this PC.
+ *
+ * This only looks at the `.replay` files directly in the folders of the game, and
+ * finds one by its name among them: nothing that a caller gives becomes part of a
+ * path, since the caller may be another PC.
+ */
+
+import { execFile } from "node:child_process";
+import { open, readFile, readdir, realpath, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, join, win32 } from "node:path";
+import { promisify } from "node:util";
+import { PREFIX_BYTES, parseHeader, type ReplayHeader } from "./header.ts";
+
+export interface SavedReplay {
+  /** Name of the file, without its extension. This is also its name in the game. */
+  name: string;
+  path: string;
+  /** Milliseconds since the Unix epoch. */
+  savedAt: number;
+  /** `null` when the file could not be understood. */
+  header: ReplayHeader | null;
+}
+
+const EXTENSION = ".replay";
+/** Enough for a long match. A larger size means that this is not a replay. */
+const LARGEST_HEADER = 4 * 1024 * 1024;
+const LARGEST_FILE = 64 * 1024 * 1024;
+
+/** The Steam and Epic versions of the game each have their own folder. */
+export function gameFolders(documents: string[]): string[] {
+  return documents.flatMap((folder) =>
+    ["Demos", "DemosEpic"].map((name) =>
+      join(folder, "My Games", "Rocket League", "TAGame", name),
+    ),
+  );
+}
+
+/** Where a PC may keep the documents of its user. */
+export async function documentFolders(): Promise<string[]> {
+  const home = homedir();
+  const { OneDrive } = process.env;
+  const proton = "steamapps/compatdata/252950/pfx/drive_c/users/steamuser/Documents";
+  return [
+    ...(process.platform === "win32" ? await chosenDocuments() : []),
+    join(home, "Documents"),
+    ...(OneDrive ? [join(OneDrive, "Documents")] : []),
+    join(home, ".steam/steam", proton),
+  ];
+}
+
+/** Windows lets its user move this folder, to another disk for instance. */
+async function chosenDocuments(): Promise<string[]> {
+  const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders";
+  const asked = await promisify(execFile)("reg", ["query", key, "/v", "Personal"], {
+    windowsHide: true,
+    timeout: 3000,
+  }).catch(() => null);
+  const path = asked?.stdout.match(/Personal\s+REG_\w+\s+(.+?)\r?\n/)?.[1];
+  return path ? [path.replace(/%([^%]+)%/g, (whole, name) => process.env[name] ?? whole)] : [];
+}
+
+export class ReplayFolders {
+  readonly #folders: string[];
+  /** Headers already read, by path, with the date of the file. */
+  readonly #known = new Map<string, SavedReplay>();
+
+  constructor(folders: string[]) {
+    this.#folders = folders;
+  }
+
+  /** The most recent replays first. Folders that do not exist are skipped. */
+  async list(limit: number): Promise<SavedReplay[]> {
+    const files = (await this.#files()).slice(0, limit);
+    const replays: SavedReplay[] = [];
+    // Not all at once: there may be hundreds of them the first time.
+    for (let start = 0; start < files.length; start += 32) {
+      const some = files.slice(start, start + 32).map((file) => this.#read(file));
+      replays.push(...(await Promise.all(some)));
+    }
+    return replays;
+  }
+
+  /** The replay that the game calls by this name. */
+  async find(name: string): Promise<SavedReplay | null> {
+    const wanted = nameOf(name).toLowerCase();
+    const file = (await this.#files()).find(({ path }) => nameOf(path).toLowerCase() === wanted);
+    return file ? this.#read(file) : null;
+  }
+
+  async contents({ path }: SavedReplay): Promise<Buffer> {
+    if ((await stat(path)).size > LARGEST_FILE) throw new Error("this is not a replay");
+    return readFile(path);
+  }
+
+  /** Changes when a replay is saved, renamed or removed. */
+  async mark(): Promise<string> {
+    const files = await this.#files();
+    return `${files.length} ${files[0]?.savedAt ?? 0} ${files[0]?.path ?? ""}`;
+  }
+
+  async #files(): Promise<File[]> {
+    // Two of them can be the same one, under two names.
+    const real = await Promise.all(this.#folders.map((folder) => realpath(folder).catch(() => null)));
+    const folders = [...new Set(real.filter((folder) => folder !== null))];
+    const files = (await Promise.all(folders.map(filesOf))).flat();
+    return files.sort((a, b) => b.savedAt - a.savedAt);
+  }
+
+  async #read({ path, savedAt }: File): Promise<SavedReplay> {
+    const known = this.#known.get(path);
+    if (known?.savedAt === savedAt) {
+      return known;
+    }
+    // A replay that this cannot read may still open in the game.
+    const header = await readHeader(path).catch(() => null);
+    const replay = { name: nameOf(path), path, savedAt, header };
+    // It may still be being written.
+    if (header) this.#known.set(path, replay);
+    return replay;
+  }
+}
+
+interface File {
+  path: string;
+  savedAt: number;
+}
+
+async function filesOf(folder: string): Promise<File[]> {
+  const names = await readdir(folder).catch(() => []);
+  const replays = names.filter((name) => name.toLowerCase().endsWith(EXTENSION));
+  const files = await Promise.all(
+    replays.map(async (name) => {
+      const path = join(folder, name);
+      const details = await stat(path).catch(() => null);
+      return details?.isFile() ? { path, savedAt: details.mtimeMs } : null;
+    }),
+  );
+  return files.filter((file) => file !== null);
+}
+
+/** The game may give the whole path, in the form of Windows. */
+export function nameOf(path: string): string {
+  const name = win32.basename(basename(path));
+  return name.toLowerCase().endsWith(EXTENSION) ? name.slice(0, -EXTENSION.length) : name;
+}
+
+async function readHeader(path: string): Promise<ReplayHeader> {
+  const file = await open(path);
+  try {
+    const read = async (bytes: number) => {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(bytes), 0, bytes, 0);
+      return buffer.subarray(0, bytesRead);
+    };
+    const size = (await read(PREFIX_BYTES)).readInt32LE(0);
+    if (size <= 0 || size > LARGEST_HEADER) {
+      throw new Error("this is not a replay");
+    }
+    return parseHeader(await read(PREFIX_BYTES + size));
+  } finally {
+    await file.close();
+  }
+}

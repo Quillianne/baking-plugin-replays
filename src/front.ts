@@ -80,11 +80,19 @@ export function placesOf(presence: Presence[], team: number | null, step: number
   });
 }
 
-/** The front that was further than this during that part of the time, row by row. */
+/** Rows on each side that even out a front made of many. */
+const EVEN = 5;
+
+/** The front was further than this one during that part of the time, on each row. */
 export function furtherFor(all: Front[], part: number): Front {
-  return Array.from({ length: all.length ? ROWS : 0 }, (_, index) => {
+  const rows = Array.from({ length: all.length ? ROWS : 0 }, (_, index) => {
     const sorted = Float64Array.from(all, (one) => one[index] ?? 0).sort();
     return sorted[Math.round((1 - part) * (sorted.length - 1))] ?? 0;
+  });
+  if (all.length < 2) return rows;
+  return rows.map((_, index) => {
+    const around = rows.slice(Math.max(index - EVEN, 0), index + EVEN + 1);
+    return around.reduce((sum, column) => sum + column, 0) / around.length;
   });
 }
 

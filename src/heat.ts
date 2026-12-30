@@ -42,7 +42,7 @@ export function spent(paths: number[][]): Grid {
 
 /** In cells: areas, rather than the path of each car. */
 export const SPREAD = 2.4;
-/** To compare two teams, or for a short time that has few places. */
+/** For a short time that has few places. */
 export const WIDE = 3.2;
 
 /**
@@ -87,43 +87,11 @@ export function thresholds({ values }: Grid): number[] {
 /** The level at each point of a picture, from 0 for nothing to `LEVELS`. */
 export function levels(grid: Grid, width: number, height: number): Uint8Array {
   const starts = thresholds(grid);
-  return plainer(drawn([grid], width, height, (value) => {
+  return plainer(drawn(grid, width, height, (value) => {
     let level = 0;
     while (level < LEVELS && value >= (starts[level] ?? Infinity)) level++;
     return level;
   }), width);
-}
-
-/** How much more one team was there than the other, for each of the `SIDES`. */
-const MORE = [0.1, 0.45];
-export const SIDES = MORE.length;
-export const CONTESTED = SIDES * 2 + 1;
-/** Parts of the usual most: hardly anyone, then enough to call it contested. */
-const HARDLY = 0.1;
-const BUSY = 0.18;
-
-/**
- * Which team was there more, at each point of a picture: 0 for neither, then the levels
- * of blue, those of orange, and `CONTESTED` where both were often.
- */
-export function sides(blue: Grid, orange: Grid, width: number, height: number): Uint8Array {
-  // Each by its own time, since one may have played with fewer players.
-  const grids = [shared(blue), shared(orange)] as const;
-  const both = grids[0].values.map((value, at) => value + (grids[1].values[at] ?? 0));
-  const sorted = both.filter((value) => value > 0).sort((a, b) => a - b);
-  const most = sorted[Math.floor(sorted.length * 0.98)] ?? Infinity;
-  return plainer(drawn(grids, width, height, (a, b) => {
-    const time = a + b;
-    if (time < most * HARDLY) return 0;
-    const level = MORE.filter((part) => Math.abs(a - b) / time >= part).length;
-    if (level === 0) return time >= most * BUSY ? CONTESTED : 0;
-    return a > b ? level : SIDES + level;
-  }), width);
-}
-
-function shared(grid: Grid): Grid {
-  const total = grid.values.reduce((sum, value) => sum + value, 0) || 1;
-  return { ...grid, values: grid.values.map((value) => value / total) };
 }
 
 /** As a part of the picture. Smaller spots only make it harder to read. */
@@ -137,7 +105,7 @@ export function plainer(picture: Uint8Array, width: number): Uint8Array {
   for (let start = 0; start < picture.length; start++) {
     if (seen[start]) continue;
     const level = picture[start] ?? 0;
-    const around = new Array<number>(CONTESTED + LEVELS).fill(0);
+    const around = new Array<number>(LEVELS + 1).fill(0);
     let size = 1;
     spot[0] = start;
     seen[start] = 1;
@@ -168,13 +136,11 @@ export function plainer(picture: Uint8Array, width: number): Uint8Array {
 
 /** Finds the values between the cells, so that the edges are smooth. */
 function drawn(
-  grids: readonly Grid[],
+  { columns, rows, values }: Grid,
   width: number,
   height: number,
-  choose: (first: number, second: number) => number,
+  choose: (value: number) => number,
 ): Uint8Array {
-  const { columns, rows, values: first } = grids[0] as Grid;
-  const second = grids[1]?.values;
   const picture = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     const down = Math.min(Math.max(((y + 0.5) / height) * rows - 0.5, 0), rows - 1);
@@ -185,10 +151,10 @@ function drawn(
       const left = Math.min(Math.floor(right), columns - 2);
       const a = right - left;
       const at = top * columns + left;
-      const between = (values: number[]) =>
+      const between =
         ((values[at] ?? 0) * (1 - a) + (values[at + 1] ?? 0) * a) * (1 - b) +
         ((values[at + columns] ?? 0) * (1 - a) + (values[at + columns + 1] ?? 0) * a) * b;
-      picture[y * width + x] = choose(between(first), second ? between(second) : 0);
+      picture[y * width + x] = choose(between);
     }
   }
   return picture;

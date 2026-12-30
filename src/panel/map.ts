@@ -1,11 +1,11 @@
 /** The map: how long each one stayed where, or where the ball was touched. */
 
-import { GRID, type Presence } from "../contract.ts";
-import { LEVELS, SIDES, SPREAD, WIDE, levels, sides, smooth, spent, type Grid } from "../heat.ts";
+import { GRID, PATH, type Presence } from "../contract.ts";
+import { fronts, furtherFor, held, type Front } from "../front.ts";
+import { LEVELS, SPREAD, WIDE, levels, smooth, spent, type Grid } from "../heat.ts";
 import { create } from "./page.ts";
 import { text } from "./text.ts";
 
-export const BOTH = "both";
 export type Period = [from: number, to: number];
 export const WHOLE: Period = [0, Infinity];
 
@@ -53,7 +53,7 @@ function scale(before: string, colors: Color[], after: string): HTMLElement {
 
 export interface Drawing {
   presence: Presence[];
-  /** The index of a presence, or `BOTH` teams. */
+  /** The index of a presence. */
   of: string;
   period: Period;
   /** Smaller, to keep up with a cursor that moves. */
@@ -70,26 +70,11 @@ export function drawHeat(
   const [width, height] = quick ? [384, 262] : [960, 656];
   canvas.width = width;
   canvas.height = height;
-  const [blue, orange] = [0, 1].map((team) =>
-    presence.find((layer) => layer.team === team && layer.player === ""),
-  );
   const layer = presence[Number(of)];
-  let picture: Uint8Array;
-  let colors: Color[];
-  if (of === BOTH && blue && orange) {
-    const [ofBlue, ofOrange, contested] = [shades("--blue", SIDES, 1), shades("--orange", SIDES, 1), colorOf("--contested")];
-    colors = [...ofBlue, ...ofOrange, contested];
-    picture = sides(gridOf(blue, presence, period, WIDE), gridOf(orange, presence, period, WIDE), width, height);
-    legend?.replaceChildren(
-      scale("", ofBlue, text.blue),
-      scale("", ofOrange, text.orange),
-      scale("", [contested], text.contested),
-    );
-  } else if (layer) {
-    colors = shades(layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange", LEVELS);
-    picture = levels(gridOf(layer, presence, period, isShort ? WIDE : SPREAD), width, height);
-    legend?.replaceChildren(scale(text.littleTime, colors, text.muchTime));
-  } else return;
+  if (!layer) return;
+  const colors = shades(layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange", LEVELS);
+  const picture = levels(gridOf(layer, presence, period, isShort ? WIDE : SPREAD), width, height);
+  legend?.replaceChildren(scale(text.littleTime, colors, text.muchTime));
   const image = new ImageData(width, height);
   for (let at = 0; at < picture.length; at++) {
     const color = colors[(picture[at] ?? 0) - 1];
@@ -101,4 +86,64 @@ export function drawHeat(
     image.data[at * 4 + 3] = 255;
   }
   pen?.putImageData(image, 0, 0);
+}
+
+/** For how much of the time a team held a place: each part has its color. */
+const HELD = [0.8, 0.6];
+
+/** Worked out once for each match, since the cursor may move through it. */
+const known = new WeakMap<Presence[], (Front | null)[]>();
+
+/**
+ * The ground that each team holds, with the front between them: at the last step of the
+ * period when it is an `instant`, or else over all of it.
+ */
+export function drawFront(
+  canvas: HTMLCanvasElement,
+  legend: HTMLElement,
+  { presence, period, instant }: { presence: Presence[]; period: Period; instant: boolean },
+): void {
+  const pen = canvas.getContext("2d");
+  if (!pen) return;
+  const [width, height] = [canvas.width, canvas.height] = [960, 656];
+  const all = known.get(presence) ?? fronts(presence);
+  known.set(presence, all);
+  const [from, to] = period;
+  // Between a goal and the next kick-off, the last one stays.
+  const last = instant ? all.slice(0, to + 1).findLast((one) => one) : null;
+  const seen = instant ? (last ? [last] : []) : all.slice(from, to).filter((one) => one !== null);
+  if (seen.length === 0) return legend.replaceChildren();
+
+  // Light enough to leave the players and the nets in front.
+  const [ofBlue, ofOrange] = [shades("--blue", HELD.length, 0.7), shades("--orange", HELD.length, 0.7)];
+  const trace = (front: Front) => {
+    for (const [index, column] of front.entries()) {
+      pen.lineTo(((column + 0.5) / PATH.columns) * width, (index / (front.length - 1)) * height);
+    }
+  };
+  const fill = (front: Front, end: number, color: Color = []) => {
+    pen.beginPath();
+    pen.moveTo(end, 0);
+    trace(front);
+    pen.lineTo(end, height);
+    pen.fillStyle = `rgb(${color.join(" ")})`;
+    pen.fill();
+  };
+  // The widest first, with the lightest color.
+  for (const [index, part] of (instant ? [1] : HELD.toReversed()).entries()) {
+    fill(furtherFor(seen, part), 0, ofBlue[index]);
+    fill(furtherFor(seen, 1 - part), width, ofOrange[index]);
+  }
+  pen.beginPath();
+  trace(furtherFor(seen, 0.5));
+  pen.strokeStyle = `rgb(${colorOf("--text").join(" ")})`;
+  pen.lineWidth = 6;
+  pen.stroke();
+
+  const blue = Math.round(held(seen) * 100);
+  const shown = instant ? 1 : HELD.length;
+  legend.replaceChildren(
+    scale("", ofBlue.slice(0, shown), text.holds(text.blue, blue)),
+    scale("", ofOrange.slice(0, shown), text.holds(text.orange, 100 - blue)),
+  );
 }

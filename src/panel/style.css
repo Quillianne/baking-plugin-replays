@@ -2,13 +2,11 @@
 
 :root {
   --heat: #a86a00;
-  --contested: #8c7a9e;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --heat: #f2b84b;
-    --contested: #756080;
   }
 }
 
@@ -656,6 +654,12 @@ label:not(.setting, .row) {
 
 #touches circle {
   stroke: none;
+}
+
+/* The players and the ball at one time, over the ground that they hold. */
+#touches.cars circle {
+  stroke: var(--ground);
+  stroke-width: 0.4;
 }
 
 /* Nets */

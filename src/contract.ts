@@ -246,6 +246,12 @@ export interface Presence {
   path?: number[];
 }
 
+/**
+ * The clock of the match when it changes: when that is, in the seconds used here, the
+ * seconds that it shows, and whether this is overtime, when it goes up from zero.
+ */
+export type Tick = [number, number, boolean];
+
 /** A match told from its replay, or from what was seen live. */
 export interface Analysis {
   title: string | null;
@@ -255,6 +261,8 @@ export interface Analysis {
   seconds: number | null;
   /** Turns the frames of the game into seconds. `null` when there are none. */
   framesPerSecond: number | null;
+  /** In the order of time. Missing when nobody knows it, and from what was kept before. */
+  clock?: Tick[];
   events: Happening[];
   /** The same, put together by attack. Missing from what was kept before. */
   moments?: Moment[];

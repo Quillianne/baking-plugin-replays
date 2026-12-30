@@ -10,6 +10,7 @@ import {
   type Result,
   type Spot,
   type TeamFigures,
+  type Tick,
 } from "./contract.ts";
 import { control } from "./control.ts";
 import type { Decoded } from "./decode.ts";
@@ -37,17 +38,17 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
       .map((frame) => ({ ...NOTHING, kind: "highlight" as const, frame })),
   );
   events.sort((a, b) => a.frame - b.frame);
-  const happened = events.map(({ frame, ...event }, id) => ({
-    id,
-    ...event,
-    seconds: Math.round((frame / framesPerSecond) * 100) / 100,
-  }));
+  const at = (frame: number) => Math.round((frame / framesPerSecond) * 100) / 100;
+  const happened = events.map(({ frame, ...event }, id) => ({ id, ...event, seconds: at(frame) }));
+  const clock = (decoded?.clock ?? []).map(([frame, ...shown]): Tick => [at(frame), ...shown]);
   return {
     title: header.title,
     map: header.map,
     score: header.score,
     seconds: frames ? frames / framesPerSecond : null,
     framesPerSecond,
+    // Without a time limit, it may stand still.
+    ...(clock.length > 1 && { clock }),
     events: happened,
     moments: plain(happened),
     players: header.players.map(({ account: _, ...player }): Result => {

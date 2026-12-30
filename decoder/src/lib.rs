@@ -118,6 +118,8 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let hit_team = object("TAGame.Ball_TA:HitTeamNum");
     let was_hit = object("TAGame.GameEvent_Soccar_TA:bBallHasBeenHit");
     let phase = object("TAGame.GameEvent_TA:ReplicatedStateName");
+    let clock_left = object("TAGame.GameEvent_Soccar_TA:SecondsRemaining");
+    let clock_over = object("TAGame.GameEvent_Soccar_TA:bOverTime");
     let body = object("TAGame.RBActor_TA:ReplicatedRBState");
     // Files from before 2018 count in another unit.
     let unit = if replay.net_version.unwrap_or(0) < 5 {
@@ -146,6 +148,10 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut play: Vec<[usize; 2]> = Vec::new();
     let mut possession = [0.0_f32; 2];
     let mut territory = [0.0_f32; 2];
+    // What the clock of the match shows, each time that it changes.
+    let mut clock: Option<i32> = None;
+    let mut overtime = false;
+    let mut ticks: Vec<(usize, i32, bool)> = Vec::new();
     let mut events = Vec::new();
     let mut ball_track = Vec::with_capacity(network.frames.len());
     let mut car_tracks: Vec<Vec<[f32; 3]>> = Vec::new();
@@ -188,6 +194,23 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
                 }
                 _ => {}
             }
+        }
+        // Both can change in the same frame, in either order.
+        for update in &frame.updated_actors {
+            match &update.attribute {
+                Attribute::Int(left) if update.object_id.0 == clock_left => {
+                    clock = Some(*left);
+                }
+                Attribute::Boolean(over) if update.object_id.0 == clock_over => overtime = *over,
+                _ => {}
+            }
+        }
+        if let Some(left) = clock
+            && ticks
+                .last()
+                .is_none_or(|last| (last.1, last.2) != (left, overtime))
+        {
+            ticks.push((at, left, overtime));
         }
         for (actor, team) in &team_of {
             if let (Some(&index), Some(&number)) =
@@ -354,6 +377,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
             "frames": ball_track.len(),
             "players": known,
             "events": events,
+            "clock": ticks,
             "playSeconds": play_seconds,
             "play": play,
             "possession": possession,

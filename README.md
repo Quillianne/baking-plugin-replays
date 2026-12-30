@@ -31,6 +31,7 @@ The game only keeps the replays that the player saves. An option gets the others
 | | Live | Replay |
 | --- | --- | --- |
 | Map | Where the ball was touched | Where the ball, each team and each player were, or which team was there more: all along, up to the cursor, or during the last 30 seconds |
+| Goals | Where the ball went in, sometimes only once the replay of the goal ends, since the game first sends the place of the goal before | Where the ball went in |
 | Saves | Where the ball was touched | Where the ball was going in, worked out from its speed |
 | Boost and speed | Hidden by the game for the other team while you play | Of everyone |
 | Who has the ball | Estimated possession: the last team that touched it | Ball control: the team with a player within about 10 metres, clearly closer than the other team, or neutral when it is contested or free |

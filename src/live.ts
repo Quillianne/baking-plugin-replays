@@ -33,6 +33,10 @@ export class Live {
   #lastTouch = new Map<number, { at: number; place: Place }>();
   /** Shots that led to nothing yet. */
   #shots: Action[] = [];
+  /** The last goal, until the game sends it again with its true place. */
+  #goal: Happening | null = null;
+  /** Where the last goal went in, when it is known. */
+  #goalPlace: Place | null = null;
   #nextId = 0;
   readonly #counter = new Counter();
 
@@ -84,7 +88,10 @@ export class Live {
 
   /** Says whether there is something new to show. */
   add(event: GameEvent): boolean {
-    if (event.matchKey !== this.key || event.inReplay) return false;
+    if (event.matchKey !== this.key) return false;
+    // It comes at the end of the replay of the goal, even if the players skip it.
+    if (event.type === "goalReplayed") return this.#placeGoal(event.data.location);
+    if (event.inReplay) return false;
     const { at } = event;
     switch (event.type) {
       case "countdownStarted":
@@ -116,17 +123,22 @@ export class Live {
       case "goalScored": {
         const { scorer, assister, location } = event.data;
         this.#takeShot(at, (shot) => shot.player === scorer?.name);
-        // Without a scorer, the net still says for which team it counts.
-        const net = netOf(location.y);
-        this.#add(at, {
+        const known = this.#isOwnPlace(location, scorer?.team ?? null);
+        this.#goalPlace = known ? location : null;
+        this.#goal = this.#add(at, {
           kind: "goal",
           ...who(scorer),
-          team: scorer?.team ?? (net === 1 ? 0 : 1),
+          // Without a scorer, the net still says for which team it counts.
+          team: scorer?.team ?? (known ? scoredIn(location) : null),
           other: assister?.name ?? null,
-          spot: spot(net, location),
+          spot: known ? spot(netOf(location.y), location) : null,
         });
         return true;
       }
+      case "matchEnded":
+        // The game then shows any goal of the match behind the final screens.
+        this.#goal = null;
+        return false;
       case "crossbarHit": {
         const { location, lastTouch } = event.data;
         const place = spot(netOf(location.y), location);
@@ -138,6 +150,26 @@ export class Live {
       default:
         return false;
     }
+  }
+
+  /**
+   * The game often tells a goal before it works out where the ball went in, with the
+   * place of the goal before, maybe of another match.
+   */
+  #isOwnPlace(place: Place, team: number | null): boolean {
+    const before = this.#goalPlace;
+    if (!before || (before.x === place.x && before.y === place.y && before.z === place.z)) return false;
+    return team === null || scoredIn(place) === team;
+  }
+
+  #placeGoal(place: Place): boolean {
+    const goal = this.#goal;
+    if (!goal) return false;
+    goal.spot = spot(netOf(place.y), place);
+    goal.team ??= scoredIn(place);
+    this.#goalPlace = place;
+    this.#goal = null;
+    return true;
   }
 
   #earned(
@@ -210,6 +242,9 @@ export class Live {
     return added;
   }
 }
+
+/** The team that scores there. */
+const scoredIn = ({ y }: Place): 0 | 1 => (netOf(y) === 1 ? 0 : 1);
 
 function who(player: PlayerRef | null) {
   return { player: player?.name ?? null, team: player?.team ?? null };

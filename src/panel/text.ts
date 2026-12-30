@@ -135,6 +135,7 @@ const en = {
   estimateNote: "Live, possession and place of the ball are estimates, from its touches.",
   playingNote: "While you play, the game hides the boost and the speed of the other team.",
   settings: "Settings",
+  settingsNote: "They are those of this computer, even while you look at the matches of another PC.",
   camera: "The camera in a replay",
   startOnMe: "Start a replay on my camera",
   startOnMeNote: "Even when it is opened from the menus of the game. If you are not in it, nothing changes.",
@@ -360,6 +361,7 @@ const fr: typeof en = {
     "En direct, la possession et la place du ballon sont des estimations, d’après les touches.",
   playingNote: "Quand tu joues, le jeu cache le boost et la vitesse de l’autre équipe.",
   settings: "Réglages",
+  settingsNote: "Ce sont ceux de cet ordinateur, même quand tu regardes les matchs d’un autre PC.",
   camera: "La caméra dans un replay",
   startOnMe: "Démarrer un replay sur ma caméra",
   startOnMeNote:

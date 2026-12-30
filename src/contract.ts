@@ -32,6 +32,18 @@ export interface Happening {
   spot: Spot | null;
 }
 
+/** What happened in one attack, to go to it once. */
+export interface Moment {
+  /** Of its first event. */
+  id: number;
+  /** When its first event happened. */
+  start: number;
+  /** The event that tells it best, such as the goal. */
+  main: number;
+  /** Every event in it, those that led to the main one first. */
+  events: number[];
+}
+
 export interface Result {
   name: string;
   team: number | null;
@@ -106,6 +118,8 @@ export interface Analysis {
   /** Turns the frames of the game into seconds. `null` when there are none. */
   framesPerSecond: number | null;
   events: Happening[];
+  /** The same, put together by attack. Missing from what was kept before. */
+  moments?: Moment[];
   players: Result[];
   /** Blue, then orange. Missing from what was kept before. */
   teams?: [TeamFigures, TeamFigures] | null;

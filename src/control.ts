@@ -5,13 +5,13 @@ import type { Decoded } from "./decode.ts";
 
 /**
  * From the middle of the car to the middle of the ball, in the unit of the game: 100
- * is one metre. Between two touches by the same player, the ball stays closer than
- * `TAKES` about nine times out of ten, going by the replay of a professional match.
+ * is one metre. Closer than that, most of the time in play has somebody at the ball.
+ * Much further, there is nearly always a player of each team.
  */
-const TAKES = 500;
-const LEAVES = 650;
+const TAKES = 1_000;
+const LEAVES = 1_150;
 /** An opponent who is this many times further only follows. */
-const FOLLOWS = 2;
+const FOLLOWS = 1.5;
 /** In seconds. Anything shorter is someone who drives by. */
 const SHORTEST = 0.3;
 

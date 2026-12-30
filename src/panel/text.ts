@@ -50,7 +50,7 @@ const en = {
   boostNote: "For the boost, 100 is a full tank.",
   possessionNote: "Estimated possession goes to the last team that touched the ball.",
   controlNote: (contested: string, free: string) =>
-    `A team controls the ball when only its players are within about 5 metres. Neutral: contested ${contested}, free ${free}.`,
+    `A team controls the ball when it has a player within about 10 metres, clearly closer than the other team. Neutral: contested ${contested}, free ${free}.`,
   estimateNote: "Live, possession and place of the ball are estimates, from its touches.",
   playingNote: "While you play, the game hides the boost and the speed of the other team.",
   settings: "Settings",
@@ -180,7 +180,7 @@ const fr: typeof en = {
   boostNote: "Pour le boost, 100 correspond à un réservoir plein.",
   possessionNote: "La possession estimée va à la dernière équipe qui a touché le ballon.",
   controlNote: (contested, free) =>
-    `Une équipe contrôle le ballon quand elle est la seule à avoir un joueur à moins de 5 mètres environ. Neutre : disputé ${contested}, libre ${free}.`,
+    `Une équipe contrôle le ballon quand elle a un joueur à moins de 10 mètres environ, nettement plus près que l’autre équipe. Neutre : disputé ${contested}, libre ${free}.`,
   estimateNote:
     "En direct, la possession et la place du ballon sont des estimations, d’après les touches.",
   playingNote: "Quand tu joues, le jeu cache le boost et la vitesse de l’autre équipe.",

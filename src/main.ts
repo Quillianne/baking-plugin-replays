@@ -1,12 +1,14 @@
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { BakingError, connect, type Caller } from "@bakingcore/sdk";
 import { Camera, type Me } from "./camera.ts";
 import { CONTRACT, THIS_PC, type Analysis, type Answer, type Clues, type Found, type Inputs, type ReplayInfo, type Settings } from "./contract.ts";
-import { Decoder } from "./decode.ts";
+import { decode } from "./decode.ts";
 import { Desk, problemOf } from "./desk.ts";
 import { ReplayFolders, documentFolders, gameFolders } from "./folders.ts";
 import { keysOf, press } from "./keys.ts";
 import type { Answers } from "./matching.ts";
+import { Measurer } from "./measure.ts";
 import { Codes, callThere, openPage, propose } from "./newer.ts";
 import { Shelf } from "./shelf.ts";
 
@@ -22,8 +24,19 @@ const baking = await connect();
 const report = (error: Error) => baking.log.error(error.message);
 
 const folders = new ReplayFolders(gameFolders(await documentFolders()));
-const decoder = new Decoder(new Uint8Array(await readFile(new URL("decoder.wasm", import.meta.url))));
-const shelf = new Shelf(folders, decoder, (message) => baking.log.warn(message));
+const decoder = await WebAssembly.compile(await readFile(new URL("decoder.wasm", import.meta.url)));
+const data = process.env.BAKING_DATA;
+const measurer = new Measurer(
+  decoder,
+  new URL("measurer.js", import.meta.url),
+  data ? join(data, "measures") : null,
+);
+const shelf = new Shelf(
+  folders,
+  (file) => decode(decoder, file),
+  measurer,
+  (message) => baking.log.warn(message),
+);
 
 /** Turns what the user can solve into a value, since only messages reach the caller. */
 async function answer<T>(value: Promise<T>): Promise<Answer<T>> {
@@ -43,8 +56,8 @@ function there<T>(name: "list" | "read" | "find", input: object, source: string)
 
 const list = (source: string) =>
   answer(source === THIS_PC ? shelf.list() : there<ReplayInfo[]>("list", {}, source));
-const read = (source: string, name: string) =>
-  answer(source === THIS_PC ? shelf.read(name) : there<Analysis>("read", { name }, source));
+const read = (source: string, name: string, quick = false) =>
+  answer(source === THIS_PC ? shelf.read(name, quick) : there<Analysis>("read", { name, quick }, source));
 const find = (source: string, match: Clues, answers: Answers | null) =>
   answer(
     source === THIS_PC
@@ -126,13 +139,15 @@ function handle<Name extends keyof Inputs>(
 
 // Asked by this plugin on another PC, or by any plugin there that may use this one.
 baking.handle(`${CONTRACT}/listHere`, () => shelf.list());
-baking.handle<{ name: string }>(`${CONTRACT}/readHere`, ({ name }) => shelf.read(name));
+baking.handle<{ name: string; quick?: boolean }>(`${CONTRACT}/readHere`, ({ name, quick }) =>
+  shelf.read(name, quick),
+);
 baking.handle<{ match: Clues; answers: Answers | null }>(`${CONTRACT}/findHere`, (input) =>
   shelf.find(input.match, input.answers),
 );
 
 handle("list", (input) => list(input?.source ?? THIS_PC));
-handle("read", ({ source = THIS_PC, name }) => read(source, name));
+handle("read", ({ source = THIS_PC, name, quick }) => read(source, name, quick));
 handle("find", async ({ source = THIS_PC, match }) =>
   find(source, match, await baking.storage.get<Answers>(`answer ${match.key}`)),
 );

@@ -2,25 +2,40 @@
 
 import { analyse } from "./analysis.ts";
 import type { Analysis, Clues, Found, ReplayInfo } from "./contract.ts";
-import type { Decoder } from "./decode.ts";
-import type { ReplayFolders } from "./folders.ts";
+import type { Decoded } from "./decode.ts";
+import type { ReplayFolders, SavedReplay } from "./folders.ts";
+import type { ReplayHeader } from "./header.ts";
 import { find, info, type Answers } from "./matching.ts";
+import { waiting, withMeasures, type Measurer } from "./measure.ts";
 
 /** What the page offers, and what one searches in. */
 const LISTED = 100;
 const SEARCHED = 1_000;
 const KEPT = 4;
 
+interface Reading {
+  /** Without the measures, unless they were already known. */
+  quick: Promise<Analysis>;
+  whole: Promise<Analysis>;
+}
+
 export class Shelf {
   readonly #folders: ReplayFolders;
-  readonly #decoder: Decoder;
+  readonly #decode: (file: Uint8Array) => Promise<Decoded>;
+  readonly #measurer: Measurer;
   readonly #warn: (message: string) => void;
   /** The last ones that were read, by name and date. */
-  readonly #kept = new Map<string, Promise<Analysis>>();
+  readonly #kept = new Map<string, Reading>();
 
-  constructor(folders: ReplayFolders, decoder: Decoder, warn: (message: string) => void) {
+  constructor(
+    folders: ReplayFolders,
+    decode: (file: Uint8Array) => Promise<Decoded>,
+    measurer: Measurer,
+    warn: (message: string) => void,
+  ) {
     this.#folders = folders;
-    this.#decoder = decoder;
+    this.#decode = decode;
+    this.#measurer = measurer;
     this.#warn = warn;
   }
 
@@ -32,29 +47,60 @@ export class Shelf {
     return find(match, await this.#folders.list(SEARCHED), answers);
   }
 
-  async read(name: string): Promise<Analysis> {
+  /** `quick` takes what is there at once, and says when there is more to come. */
+  async read(name: string, quick = false): Promise<Analysis> {
     const replay = await this.#folders.find(name);
     if (!replay) throw new Error("there is no such replay");
     const { header } = replay;
     if (!header) throw new Error("this replay cannot be read");
     const key = `${replay.path} ${replay.savedAt}`;
-    const known = this.#kept.get(key);
-    if (known) return known;
-    const reading = this.#folders
-      .contents(replay)
-      .then((file) => this.#decoder.decode(file))
-      .catch((error: Error) => {
-        // After an update of the game, its start may still be readable.
-        this.#warn(`only the start of ${replay.name} could be read: ${error.message}`);
-        return null;
-      })
-      .then((decoded) => analyse(header, decoded));
-    this.#kept.set(key, reading);
-    reading.catch(() => this.#kept.delete(key));
-    for (const old of this.#kept.keys()) {
-      if (this.#kept.size <= KEPT) break;
-      this.#kept.delete(old);
+    let reading = this.#kept.get(key);
+    if (!reading) {
+      reading = this.#read(replay, header);
+      this.#kept.set(key, reading);
+      reading.whole.catch(() => this.#kept.delete(key));
+      for (const old of this.#kept.keys()) {
+        if (this.#kept.size <= KEPT) break;
+        this.#kept.delete(old);
+      }
     }
-    return reading;
+    return quick ? reading.quick : reading.whole;
+  }
+
+  #read(replay: SavedReplay, header: ReplayHeader): Reading {
+    const start = this.#start(replay, header);
+    const whole = start.then(async ({ analysis, file, measured }) => {
+      if (measured) return withMeasures(analysis, measured);
+      if (!file) return analysis;
+      try {
+        return withMeasures(analysis, await this.#measurer.measure(replay, file));
+      } catch (error) {
+        this.#warn(`the players of ${replay.name} could not be measured: ${(error as Error).message}`);
+        return analysis;
+      }
+    });
+    let isWhole = false;
+    whole.then(() => (isWhole = true), () => {});
+    return {
+      whole,
+      get quick() {
+        if (isWhole) return whole;
+        return start.then(({ analysis, file, measured }) =>
+          file && !measured ? waiting(analysis) : whole,
+        );
+      },
+    };
+  }
+
+  async #start(replay: SavedReplay, header: ReplayHeader) {
+    try {
+      const file = await this.#folders.contents(replay);
+      const analysis = analyse(header, await this.#decode(file));
+      return { analysis, file, measured: await this.#measurer.known(replay) };
+    } catch (error) {
+      // After an update of the game, its start may still be readable.
+      this.#warn(`only the start of ${replay.name} could be read: ${(error as Error).message}`);
+      return { analysis: analyse(header, null), file: null, measured: null };
+    }
   }
 }

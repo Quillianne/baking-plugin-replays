@@ -1,6 +1,22 @@
 /** The words of the page, in the language of the app. */
 
 import type { Happening, Kind, Shown } from "../contract.ts";
+import type { Told } from "../moments.ts";
+
+type Counts = Record<Kind, [one: string, several: string]>;
+
+/** Such as `, after a save and 2 crossbars`. */
+function listed(word: string, events: Happening[], counts: Counts): string {
+  // The game does not say what it was.
+  const kinds = [...new Set(events.map(({ kind }) => kind))].filter((kind) => kind !== "highlight");
+  if (kinds.length === 0) return "";
+  const parts = kinds.map((kind) => {
+    const count = events.filter((event) => event.kind === kind).length;
+    return count === 1 ? counts[kind][0] : `${count} ${counts[kind][1]}`;
+  });
+  const last = parts.pop() ?? "";
+  return `, ${word} ${parts.length ? `${parts.join(", ")} ${text.and} ` : ""}${last}`;
+}
 
 const en = {
   analysis: "Analysis",
@@ -103,6 +119,19 @@ const en = {
     if (kind === "demolition") return player ? `${player} demolished ${other}` : `${other} was demolished`;
     return by + (more[kind as "goal" | "save"] ?? "");
   },
+  tellMoment({ event, before, after }: Told): string {
+    const around = [["after", before], ["then", after]] as const;
+    return en.tell(event) + around.map(([word, events]) => listed(word, events, en.counts)).join("");
+  },
+  counts: {
+    goal: ["a goal", "goals"],
+    save: ["a save", "saves"],
+    shot: ["a shot", "shots"],
+    crossbar: ["a crossbar", "crossbars"],
+    demolition: ["a demolition", "demolitions"],
+    highlight: ["a highlight", "highlights"],
+  } as Counts,
+  and: "and",
 };
 
 const fr: typeof en = {
@@ -208,6 +237,19 @@ const fr: typeof en = {
     if (kind === "demolition") return player ? `${player} a démoli ${other}` : `${other} a été démoli`;
     return by + (more[kind as "goal" | "save"] ?? "");
   },
+  tellMoment({ event, before, after }) {
+    const around = [["après", before], ["puis", after]] as const;
+    return fr.tell(event) + around.map(([word, events]) => listed(word, events, fr.counts)).join("");
+  },
+  counts: {
+    goal: ["un but", "buts"],
+    save: ["un arrêt", "arrêts"],
+    shot: ["un tir", "tirs"],
+    crossbar: ["une barre", "barres"],
+    demolition: ["une démolition", "démolitions"],
+    highlight: ["un temps fort", "temps forts"],
+  },
+  and: "et",
 };
 
 const asked = new URLSearchParams(location.search).get("language") ?? navigator.language;

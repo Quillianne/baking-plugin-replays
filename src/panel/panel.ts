@@ -15,7 +15,7 @@ import {
   type Shown,
   type TeamFigures,
 } from "../contract.ts";
-import { LEVELS, SIDES, WIDE, levels, sides, smooth, spent, type Grid } from "../heat.ts";
+import { LEVELS, SIDES, SPREAD, WIDE, levels, sides, smooth, spent, type Grid } from "../heat.ts";
 import { LEAD } from "../lead.ts";
 import { moments as grouped, type Told } from "../moments.ts";
 import { clockText, create, find, option, teamColor } from "./page.ts";
@@ -272,13 +272,13 @@ function colorOf(name: string): Color {
   return [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16));
 }
 
-/** From the ground of the field to this color, then a little beyond. */
-function shades(name: string, count: number): Color[] {
+/** From the ground of the field to this color, then beyond when `end` is more than 1. */
+function shades(name: string, count: number, end = 1.3): Color[] {
   const [ground, color, text] = [colorOf("--ground"), colorOf(name), colorOf("--text")];
   const mixed = (from: Color, to: Color, part: number) =>
     from.map((value, at) => Math.round(value + ((to[at] ?? 0) - value) * part));
   return Array.from({ length: count }, (_, level) => {
-    const part = ((level + 1) / count) * 1.3;
+    const part = ((level + 1) / count) * end;
     return part <= 1 ? mixed(ground, color, part) : mixed(color, text, (part - 1) * 2);
   });
 }
@@ -301,8 +301,8 @@ function scale(before: string, colors: Color[], after: string): HTMLElement {
 function drawHeat(presence: Presence[]): void {
   const canvas = find<HTMLCanvasElement>("heat");
   const pen = canvas.getContext("2d");
-  // Half the size while the cursor moves, to keep up with it.
-  const [width, height] = isHeld() ? [480, 328] : [960, 656];
+  // Smaller while the cursor moves, to keep up with it.
+  const [width, height] = isHeld() ? [384, 262] : [960, 656];
   canvas.width = width;
   canvas.height = height;
   const [blue, orange] = [0, 1].map((team) =>
@@ -312,7 +312,7 @@ function drawHeat(presence: Presence[]): void {
   let picture: Uint8Array;
   let colors: Color[];
   if (mapOf.value === BOTH && blue && orange) {
-    const [ofBlue, ofOrange, contested] = [shades("--blue", SIDES), shades("--orange", SIDES), colorOf("--contested")];
+    const [ofBlue, ofOrange, contested] = [shades("--blue", SIDES, 1), shades("--orange", SIDES, 1), colorOf("--contested")];
     colors = [...ofBlue, ...ofOrange, contested];
     picture = sides(gridOf(blue, presence, WIDE), gridOf(orange, presence, WIDE), width, height);
     find("map-scale").replaceChildren(
@@ -322,7 +322,7 @@ function drawHeat(presence: Presence[]): void {
     );
   } else if (layer) {
     colors = shades(layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange", LEVELS);
-    picture = levels(gridOf(layer, presence), width, height);
+    picture = levels(gridOf(layer, presence, mapTime.value === "last" ? WIDE : SPREAD), width, height);
     find("map-scale").replaceChildren(scale(text.littleTime, colors, text.muchTime));
   } else return;
   const image = new ImageData(width, height);

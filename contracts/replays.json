@@ -1146,6 +1146,243 @@
         "required": []
       }
     },
+    "seen": {
+      "description": "What was seen of one of the last matches while it took place, for a plugin that keeps it and gives it back to `show` later. Null when this plugin did not see it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The PC of the game, as given by BakingCore. This PC by default."
+          },
+          "key": {
+            "type": "string",
+            "description": "The `key` of the match in the state of the game."
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "output": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "A match told from its replay, or from what was seen live.",
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "map": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": "array",
+            "description": "Blue then orange."
+          },
+          "seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Its length."
+          },
+          "framesPerSecond": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "goal",
+                    "save",
+                    "shot",
+                    "crossbar",
+                    "demolition",
+                    "highlight"
+                  ],
+                  "description": "A shot is told alone only when it was neither a goal nor saved. A highlight is a moment that the game kept without saying why."
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "player": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "team": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "other": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Who passed for a goal, who shot for a save, who was demolished."
+                },
+                "epic": {
+                  "type": "boolean"
+                },
+                "spot": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Where the ball met a net, as seen from the field: `x` from the left post (0) to the right one (1), `y` from the ground (0) to the crossbar (1). `net` is the team that defends it. `expected` when the ball was going there but was stopped before.",
+                  "properties": {
+                    "net": {
+                      "enum": [
+                        0,
+                        1
+                      ]
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "expected": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "net",
+                    "x",
+                    "y",
+                    "expected"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "seconds",
+                "player",
+                "team",
+                "other",
+                "epic",
+                "spot"
+              ]
+            }
+          },
+          "players": {
+            "type": "array",
+            "description": "With their statistics, those of the end for a replay.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "team": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "bot": {
+                  "type": "boolean"
+                },
+                "score": {
+                  "type": "integer"
+                },
+                "goals": {
+                  "type": "integer"
+                },
+                "assists": {
+                  "type": "integer"
+                },
+                "saves": {
+                  "type": "integer"
+                },
+                "shots": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "team",
+                "bot",
+                "score",
+                "goals",
+                "assists",
+                "saves",
+                "shots"
+              ]
+            }
+          },
+          "touches": {
+            "type": "array",
+            "description": "Live only. Each is `[x, y, team]`, from 0 to 1 on a field that lies on its side: from the blue net to the orange one, then from top to bottom."
+          },
+          "presence": {
+            "type": "array",
+            "description": "Replays only. How long the ball (no team), a team (no player) or a player stayed in each cell of a field that lies on its side, 40 columns by 27 rows, from 0 to 99.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "player": {
+                  "type": "string"
+                },
+                "team": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "cells": {
+                  "type": "array"
+                }
+              },
+              "required": [
+                "player",
+                "team",
+                "cells"
+              ]
+            }
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when only the start of the file could be read, or when the match was joined late."
+          }
+        },
+        "required": [
+          "title",
+          "map",
+          "score",
+          "seconds",
+          "framesPerSecond",
+          "events",
+          "players",
+          "touches",
+          "presence",
+          "complete"
+        ]
+      }
+    },
     "follow": {
       "description": "The Analysis page goes back to what the game shows."
     },

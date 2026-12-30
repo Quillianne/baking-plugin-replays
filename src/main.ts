@@ -126,6 +126,7 @@ handle("show", async ({ source = THIS_PC, name, analysis, open = true }) => {
   else if (analysis) desk.choose({ source, analysis });
   if (open) await baking.pages.open("analysis");
 });
+handle("seen", ({ source = THIS_PC, key }) => desk.seen(key, source));
 handle("follow", () => desk.choose(null));
 handle("go", ({ seconds }) => desk.go(seconds));
 handle("pressKey", ({ key }) => press(desk, key));

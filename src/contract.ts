@@ -154,6 +154,7 @@ export interface Inputs {
   go: { seconds: number };
   pressKey: { key: string };
   show: { source?: string; name?: string; analysis?: Analysis; open?: boolean };
+  seen: { source?: string; key: string };
   follow: null;
 }
 

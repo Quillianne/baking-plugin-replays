@@ -3,7 +3,7 @@
  * or what the user chose. It is the same everywhere the page is open.
  */
 
-import type { Command, GameEvent, GameState, SourceInfo } from "@bakingcore/sdk";
+import type { Command, GameEvent, GameState, Match, SourceInfo } from "@bakingcore/sdk";
 import { nameOf } from "./folders.ts";
 import { THIS_PC, type Analysis, type Answer, type Happening, type Problem, type Shown } from "./contract.ts";
 import { LEAD } from "./lead.ts";
@@ -16,6 +16,8 @@ const REOPENING = 15_000;
 /** Meanwhile, the page does not show another match for a blink. */
 const DOUBT = 1_500;
 const DEFAULT_FPS = 30;
+/** The last matches, for the plugins that keep them. */
+const REMEMBERED = 8;
 
 export interface Outside {
   send(command: Command, source: string): Promise<void>;
@@ -48,6 +50,7 @@ export class Desk {
   readonly #outside: Outside;
   readonly #games = new Map<string, Game>();
   #sources: SourceInfo[] = [];
+  readonly #lives = new Map<string, Live>();
   #choice: Choice | null = null;
   #loaded: Loaded | null = null;
   /** The PCs whose user has a question to answer. */
@@ -114,7 +117,7 @@ export class Desk {
         if (replay !== null && replay !== recent && source === this.#active()) this.#choice = null;
       }
       if (replay === null && !match.savedReplay && game.live?.key !== match.key) {
-        game.live = new Live(match.key);
+        game.live = this.#live(match, source);
       }
       game.live?.update(state);
     }
@@ -128,6 +131,11 @@ export class Desk {
     if (live?.add(event) && this.shown.kind === "live" && source === this.shown.source) {
       this.#outside.changed();
     }
+  }
+
+  /** What was seen of a match of the last hours, by its key. */
+  seen(key: string, source: string): Analysis | null {
+    return this.#lives.get(`${source} ${key}`)?.analysis ?? null;
   }
 
   /** Shows this until the user goes back to the game, or opens a replay there. */
@@ -255,6 +263,20 @@ export class Desk {
     loaded.analysis = answer?.value ?? null;
     if (loaded.analysis) this.#asked.delete(source);
     this.#outside.changed();
+  }
+
+  /** A match that is shown again after a cut goes on. */
+  #live({ key, joinedInProgress }: Match, source: string): Live {
+    const name = `${source} ${key}`;
+    const known = joinedInProgress ? this.#lives.get(name) : undefined;
+    const live = known ?? new Live(key);
+    this.#lives.delete(name);
+    this.#lives.set(name, live);
+    for (const old of this.#lives.keys()) {
+      if (this.#lives.size <= REMEMBERED) break;
+      this.#lives.delete(old);
+    }
+    return live;
   }
 
   #game(source: string): Game {

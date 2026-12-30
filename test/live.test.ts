@@ -138,3 +138,13 @@ test("knows when opening a replay would end a match", () => {
   one.update(state(match({ phase: "podium" })), "local");
   assert.equal(one.isPlaying("local"), false);
 });
+
+test("remembers the last matches for the plugins that keep them", () => {
+  const { desk: one } = desk();
+  one.update(state(match()), "local");
+  one.update(state(match({ key: "M2" })), "local");
+  assert.equal(one.seen("M2", "pc-1"), null);
+  assert.equal(one.seen(match().key, "local")?.players.length, match().players.length);
+  for (let index = 3; index < 12; index++) one.update(state(match({ key: `M${index}` })), "local");
+  assert.equal(one.seen("M2", "local"), null);
+});

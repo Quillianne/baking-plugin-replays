@@ -39,6 +39,8 @@ interface Wanted {
 export interface CameraOutside {
   send(command: Command, source: string): Promise<void>;
   remember(accounts: Me[]): void;
+  /** The camera of this game was just put on a player. */
+  put(source: string): void;
 }
 
 export class Camera {
@@ -46,6 +48,8 @@ export class Camera {
   #accounts: Me[];
   readonly #outside: CameraOutside;
   readonly #wanted = new Map<string, Wanted>();
+  /** The last replay opened from here on each PC, by its name. */
+  readonly #openedHere = new Map<string, string>();
 
   constructor(outside: CameraOutside, settings: Partial<Settings> = {}, accounts: Me[] = []) {
     this.#outside = outside;
@@ -73,15 +77,21 @@ export class Camera {
 
   /** A replay opens. Without the user in it, the camera stays as it is. */
   opens(source: string, name: string | null, now = Date.now()): void {
+    if (name !== null) this.#openedHere.set(source, name.toLowerCase());
     if (!this.settings.startOnMe || this.#accounts.length === 0) return;
-    const who = ({ players }: Match) => {
-      for (const { id } of this.#accounts) {
-        const player = players.find((player) => sameAccount(player.id, id));
-        if (player) return player;
-      }
-      return undefined;
-    };
+    const who = ({ players }: Match) => this.#me(players);
     this.#want(source, who, name, now, source === THIS_PC ? SETTLE : SETTLE_THERE);
+  }
+
+  /**
+   * Whether this replay starts on the user. Null while its players are not known. On
+   * another PC, this plugin only does it for the replays opened from here.
+   */
+  startsOnMe(source: string, match: Match | null, open: string | null): boolean | null {
+    if (!this.settings.startOnMe || this.#accounts.length === 0) return false;
+    if (!match || open === null || !match.players.some(({ name }) => name !== "")) return null;
+    if (source !== THIS_PC && this.#openedHere.get(source) !== open.toLowerCase()) return false;
+    return this.#me(match.players) !== undefined;
   }
 
   /** The game goes to a moment of this player. */
@@ -122,8 +132,19 @@ export class Camera {
     wanted.tries++;
     wanted.sentAt = now;
     const Data = { Focus: String(player.shortcut), Perspective: "PlayerView" as const };
-    // The replay opened all the same.
-    this.#outside.send({ Command: "ChangePOV", Data }, source).catch(() => {});
+    this.#outside.send({ Command: "ChangePOV", Data }, source).then(
+      () => this.#outside.put(source),
+      // The replay opened all the same.
+      () => {},
+    );
+  }
+
+  #me(players: Player[]): Player | undefined {
+    for (const { id } of this.#accounts) {
+      const player = players.find((player) => sameAccount(player.id, id));
+      if (player) return player;
+    }
+    return undefined;
   }
 
   #want(

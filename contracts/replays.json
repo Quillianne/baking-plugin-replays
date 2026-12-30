@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.10",
+  "version": "1.11",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -773,6 +773,27 @@
         "startOnMe",
         "viewOfMoment",
         "knowsMe"
+      ]
+    },
+    "cameraPut": {
+      "description": "The last time this plugin put the camera on a player, for a replay that opens or for a moment. Null before the first time.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "The PC of the game, as given by BakingCore."
+        },
+        "at": {
+          "type": "number",
+          "description": "In milliseconds, by the clock of this PC."
+        }
+      },
+      "required": [
+        "source",
+        "at"
       ]
     },
     "download": {
@@ -3567,6 +3588,50 @@
     },
     "progressHere": {
       "description": "See `listHere`. Call `progress` instead.",
+      "remote": true
+    },
+    "startsOnMe": {
+      "description": "Whether the replay open in the game of `source` starts on the camera of the user, of this PC or of that one. A plugin that chooses a view itself leaves the camera alone then. The `value` is null while the players are not known: ask again.",
+      "input": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The PC of the game, as given by BakingCore. This PC by default."
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "problem": {
+            "enum": [
+              null,
+              "offline",
+              "missing",
+              "refused",
+              "commands"
+            ],
+            "description": "What prevents it on the other PC: it is not connected, it lacks this plugin or has an old one, its user did not allow it, or it takes no commands from here. `propose` solves the second and the third."
+          }
+        },
+        "required": [
+          "value",
+          "problem"
+        ]
+      }
+    },
+    "startsOnMeHere": {
+      "description": "Used by this plugin from another PC, for `startsOnMe`.",
       "remote": true
     },
     "pathHere": {

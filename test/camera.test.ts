@@ -19,17 +19,19 @@ const match = (changes: Partial<Match> = {}): Match => ({
 function camera(settings: Partial<Settings> = {}, me: string[] = ["Epic|34|0"]) {
   const sent: string[] = [];
   const remembered: unknown[] = [];
+  const put: string[] = [];
   const camera = new Camera(
     {
       send: async (command, source) => {
         if (command.Command === "ChangePOV") sent.push(`${source} ${command.Data.Focus} ${command.Data.Perspective}`);
       },
+      put: (source) => void put.push(source),
       remember: (accounts) => void remembered.push(accounts.map(({ id }) => id)),
     },
     settings,
     me.map((id) => ({ id })),
   );
-  return { camera, sent, remembered };
+  return { camera, sent, remembered, put };
 }
 const looking = (shortcut: number) => match({ target: { shortcut, name: "", team: null } });
 
@@ -60,6 +62,27 @@ test("does nothing without the user in the replay, or when they do not want it",
     for (let now = 0; now < 30_000; now += 200) one.follow("local", match(), "ABC", now);
     assert.deepEqual(sent, []);
   }
+});
+
+test("says whether a replay starts on the user", () => {
+  const { camera: one } = camera();
+  assert.equal(one.startsOnMe("local", null, null), null);
+  assert.equal(one.startsOnMe("local", match({ players: [] }), "ABC"), null);
+  assert.equal(one.startsOnMe("local", match(), "ABC"), true);
+  assert.equal(one.startsOnMe("pc-1", match(), "ABC"), false, "opened over there");
+  one.opens("pc-1", "abc", 0);
+  assert.equal(one.startsOnMe("pc-1", match(), "ABC"), true);
+  assert.equal(camera({ startOnMe: false }).camera.startsOnMe("local", match(), "ABC"), false);
+  assert.equal(camera({}, ["Steam|99|0"]).camera.startsOnMe("local", match(), "ABC"), false);
+});
+
+test("says when it put the camera on a player", async () => {
+  const { camera: one, put } = camera({ viewOfMoment: true });
+  one.moment("pc-1", "Brioche", 0, 0);
+  assert.deepEqual(put, []);
+  one.follow("pc-1", match(), "ABC", 1_000);
+  await Promise.resolve();
+  assert.deepEqual(put, ["pc-1"]);
 });
 
 test("gives up when the game never follows", () => {

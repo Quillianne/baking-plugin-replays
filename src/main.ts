@@ -58,7 +58,7 @@ async function answer<T>(value: Promise<T>): Promise<Answer<T>> {
 }
 
 /** The same function of this plugin, on the PC of the game. */
-function there<T>(name: "list" | "read" | "find" | "path" | "progress", input: object, source: string): Promise<T> {
+function there<T>(name: "list" | "read" | "find" | "path" | "progress" | "startsOnMe", input: object, source: string): Promise<T> {
   return callThere<T>(baking, `${CONTRACT}/${name}Here`, input, source, READ_TIMEOUT);
 }
 
@@ -79,6 +79,9 @@ const camera = new Camera(
     remember: (accounts) => {
       baking.storage.set("accounts", accounts).catch(report);
       publishSettings();
+    },
+    put: (source) => {
+      baking.publish(`${CONTRACT}/cameraPut`, { source, at: Date.now() }).catch(report);
     },
   },
   (await baking.storage.get<Partial<Settings>>("settings")) ?? {},
@@ -160,6 +163,11 @@ async function pathOf(source: string, name: string): Promise<string | null> {
   return there<string | null>("path", { name }, source).catch(() => null);
 }
 
+function startsOnMe(source: string): boolean | null {
+  const game = [...desk.games()].find((game) => game.source === source);
+  return camera.startsOnMe(source, game?.match ?? null, game?.replay ?? null);
+}
+
 // Asked by this plugin on another PC, or by any plugin there that may use this one.
 baking.handle(`${CONTRACT}/listHere`, () => shelf.list());
 baking.handle<{ name: string; quick?: boolean }>(`${CONTRACT}/readHere`, ({ name, quick }) =>
@@ -171,6 +179,7 @@ baking.handle<{ match: Clues; answers: Answers | null }>(`${CONTRACT}/findHere`,
 
 baking.handle(`${CONTRACT}/progressHere`, () => progression.read());
 baking.handle<{ name: string }>(`${CONTRACT}/pathHere`, ({ name }) => pathOf(THIS_PC, name));
+baking.handle(`${CONTRACT}/startsOnMeHere`, () => startsOnMe(THIS_PC));
 
 handle("list", (input) => list(input?.source ?? THIS_PC));
 handle("read", ({ source = THIS_PC, name, quick }) => read(source, name, quick));
@@ -210,6 +219,13 @@ handle("show", async ({ source = THIS_PC, name, analysis, open = true }) => {
 handle("seen", ({ source = THIS_PC, key }) => desk.seen(key, source));
 handle("follow", () => desk.choose(null));
 handle("go", ({ seconds, ...moment }) => desk.go(seconds, moment));
+handle("startsOnMe", (input) => {
+  const source = input?.source ?? THIS_PC;
+  const here = startsOnMe(source);
+  // Over there, the replay may also start on the user of that PC.
+  if (source === THIS_PC || here) return { value: here, problem: null };
+  return answer(there<boolean | null>("startsOnMe", {}, source));
+});
 handle("configure", async (changes) => {
   camera.settings = { ...camera.settings, ...changes };
   publishSettings();
@@ -218,6 +234,7 @@ handle("configure", async (changes) => {
 handle("pressKey", ({ key }) => press(desk, key));
 
 await baking.publish(`${CONTRACT}/shown`, desk.shown);
+await baking.publish(`${CONTRACT}/cameraPut`, null);
 publishKeys();
 publishFigures();
 publishSettings();

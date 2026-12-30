@@ -171,7 +171,7 @@ export type DownloadProblem =
   | "playing"
   /** Epic wants the user to sign in again. */
   | "signIn"
-  /** What the user copied is not a code of Epic, or no longer one. */
+  /** The user did not finish in time, or what they copied is not a code of Epic. */
   | "code"
   /** The servers refuse, often because the game was just updated. */
   | "version"
@@ -183,8 +183,13 @@ export type DownloadProblem =
 /** The automatic download of the replays of this PC, which is off unless the user wants it. */
 export interface DownloadState {
   enabled: boolean;
-  /** The user signed in to Epic. */
-  linked: boolean;
+  /**
+   * How the user signed in to Epic. `limited` only reaches the game, and ends after 8
+   * hours without the app. `lasting` is the access of the Epic launcher.
+   */
+  linked: "limited" | "lasting" | null;
+  /** The page of Epic to open, while the user signs in for a limited link. */
+  invitation: { url: string; code: string; until: number } | null;
   working: boolean;
   problem: DownloadProblem | null;
   /** When it last worked. */
@@ -338,7 +343,8 @@ export interface Inputs {
   follow: null;
   /** Only for the page of this plugin, like the next three. */
   setDownload: { enabled?: boolean; limit?: number };
-  linkDownload: { code: string };
+  /** Without `code`, invites the user to sign in for a limited link. */
+  linkDownload: { code?: string };
   unlinkDownload: null;
   downloadNow: null;
 }

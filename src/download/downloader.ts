@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { DownloadProblem, DownloadState } from "../contract.ts";
 import { parseHeader } from "../header.ts";
 import { identifier } from "../matching.ts";
-import { Refused, type Epic, type Link, type Pass } from "./epic.ts";
+import { Refused, type Epic, type Invitation, type Link, type Pass } from "./epic.ts";
 import { NotAccepted, type PastMatch } from "./history.ts";
 import { codeIn } from "./page.ts";
 import { KNOWN, type Version } from "./version.ts";
@@ -24,6 +24,8 @@ const AFTER_GAME = MINUTE;
 const NOT_BEFORE = 60 * MINUTE;
 /** A new version of the game may be known since. */
 const AFTER_REFUSAL = 12 * 60 * MINUTE;
+/** It lasts 8 hours. */
+const RENEW_BEFORE = 6 * 60 * MINUTE;
 const MARGIN = 5 * MINUTE;
 /** The history of the game holds 20 matches. */
 const ALMOST_FULL = 16;
@@ -36,7 +38,7 @@ interface Kept {
   enabled: boolean;
   /** In megabytes. */
   limit: number;
-  linked: boolean;
+  linked: Link["kind"] | null;
   lastAt: number | null;
   /** Matches seen since then. */
   played: number;
@@ -47,7 +49,7 @@ interface Kept {
 }
 
 export interface Tools {
-  epic: Pick<Epic, "link" | "renew" | "pass" | "end" | "unlink">;
+  epic: Pick<Epic, "invite" | "wait" | "link" | "renew" | "pass" | "end" | "unlink">;
   matches: (pass: Pass, version: Version) => Promise<PastMatch[]>;
   latest: () => Promise<Version | null>;
   download: (url: string) => Promise<Buffer>;
@@ -83,7 +85,7 @@ export class Downloader {
   #kept: Kept = {
     enabled: false,
     limit: LIMITS.default,
-    linked: false,
+    linked: null,
     lastAt: null,
     played: 0,
     known: [],
@@ -91,6 +93,8 @@ export class Downloader {
     version: null,
   };
   #link: Link | null = null;
+  #invitation: Invitation | null = null;
+  #asking: AbortController | null = null;
   #working = false;
   #problem: DownloadProblem | null = null;
   #files = { count: 0, bytes: 0 };
@@ -115,6 +119,11 @@ export class Downloader {
     return {
       enabled,
       linked,
+      invitation: this.#invitation && {
+        url: this.#invitation.url,
+        code: this.#invitation.code,
+        until: this.#invitation.until,
+      },
       working: this.#working,
       problem: this.#problem,
       lastAt,
@@ -122,7 +131,7 @@ export class Downloader {
       files: count,
       megabytes: Math.round(bytes / MEGABYTE),
       limit,
-      almostFull: enabled && linked && played >= ALMOST_FULL,
+      almostFull: enabled && linked !== null && played >= ALMOST_FULL,
     };
   }
 
@@ -134,15 +143,57 @@ export class Downloader {
     if (enabled !== undefined) {
       this.#kept.enabled = enabled;
       this.#problem = null;
+      if (!enabled) this.#asking?.abort();
       // Better to know now than once the user has signed in.
       if (enabled) await this.#tools.secrets.get(SECRET).catch((error: unknown) => this.#fail(error));
     }
     await this.#keep();
   }
 
-  /** With what the user copied from the page of Epic, see `page.ts`. */
+  /**
+   * For a limited link. Gives the page of Epic to the user, then waits for them without
+   * holding up the caller.
+   */
+  async invite(): Promise<void> {
+    if (!this.#kept.enabled || this.#asking || this.#working) return;
+    const asking = new AbortController();
+    this.#asking = asking;
+    this.#problem = null;
+    try {
+      await this.#tools.secrets.get(SECRET);
+      this.#invitation = await this.#tools.epic.invite();
+    } catch (error) {
+      this.#asking = null;
+      this.#fail(error);
+      return;
+    }
+    this.#tools.changed();
+    void this.#waitForUser(this.#invitation, asking);
+  }
+
+  async #waitForUser(invitation: Invitation, asking: AbortController): Promise<void> {
+    let isLinked = false;
+    try {
+      const link = await this.#tools.epic.wait(invitation, asking.signal);
+      if (link && asking.signal.aborted) await this.#tools.epic.unlink(link);
+      else if (link) {
+        await this.#remember(link);
+        isLinked = true;
+      } else if (!asking.signal.aborted) this.#problem = "code";
+    } catch (error) {
+      this.#fail(error);
+      if (error instanceof Refused) this.#problem = "code";
+    }
+    this.#asking = null;
+    this.#invitation = null;
+    await this.#keep();
+    if (isLinked) await this.run();
+  }
+
+  /** For a lasting link, with what the user copied from the page of Epic: see `page.ts`. */
   async link(copied: string): Promise<void> {
     if (!this.#kept.enabled || this.#working) return;
+    this.#asking?.abort();
     this.#working = true;
     this.#problem = null;
     this.#tools.changed();
@@ -152,7 +203,6 @@ export class Downloader {
       // Before the code is used up.
       await this.#tools.secrets.get(SECRET);
       await this.#remember(await this.#tools.epic.link(code));
-      this.#kept.linked = true;
     } catch (error) {
       this.#fail(error);
       if (error instanceof Refused) this.#problem = "code";
@@ -164,9 +214,10 @@ export class Downloader {
 
   /** Forgets the account, here and at Epic. */
   async unlink(): Promise<void> {
+    this.#asking?.abort();
     const link = await this.#load().catch(() => null);
     this.#link = null;
-    this.#kept.linked = false;
+    this.#kept.linked = null;
     this.#problem = null;
     await this.#tools.secrets.delete(SECRET).catch(() => {});
     await this.#keep();
@@ -191,11 +242,20 @@ export class Downloader {
     else if (this.#wasRunning) this.#dueAt = now + AFTER_GAME;
     else if (this.#wasRunning === null && now - (lastAt ?? 0) > NOT_BEFORE) this.#dueAt = now;
     this.#wasRunning = running;
+    if (!running && linked === "limited" && this.#dueAt > now) await this.#keepAlive(now);
     if (now < this.#dueAt) return;
     this.#dueAt = Infinity;
     // The user can still ask for it.
     if (this.#problem === "signIn" || (refusedAt !== null && now - refusedAt < AFTER_REFUSAL)) return;
     await this.run();
+  }
+
+  /** A limited link ends when nothing renews it for a while. */
+  async #keepAlive(now: number): Promise<void> {
+    const link = await this.#load().catch(() => null);
+    if (!link || link.refreshUntil < now || link.refreshUntil - now > RENEW_BEFORE) return;
+    // Trying again later is enough, and the next download tells what is wrong.
+    await this.#tools.epic.renew(link).then((next) => this.#remember(next)).catch(() => {});
   }
 
   /** Gets what is new. */
@@ -211,9 +271,10 @@ export class Downloader {
         this.#problem = "playing";
         return;
       }
-      const pass = await this.#tools.epic.pass(await this.#fresh());
+      const link = await this.#fresh();
+      const pass = await this.#tools.epic.pass(link);
       // It has no other use after that.
-      const matches = await this.#ask(pass).finally(() => this.#tools.epic.end(pass).catch(() => {}));
+      const matches = await this.#ask(pass).finally(() => this.#tools.epic.end(pass, link).catch(() => {}));
       this.#kept.refusedAt = null;
       this.#kept.played = 0;
       this.#added = await this.#save(matches);
@@ -315,6 +376,7 @@ export class Downloader {
 
   async #remember(link: Link): Promise<void> {
     this.#link = link;
+    this.#kept.linked = link.kind;
     await this.#tools.secrets.set(SECRET, JSON.stringify(link));
   }
 

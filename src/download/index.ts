@@ -59,6 +59,7 @@ export async function downloads(
     });
   own("setDownload", (input) => downloader.configure(input));
   own("linkDownload", async ({ code }) => {
+    if (code === undefined) return downloader.invite();
     await downloader.link(code);
     void downloader.run().catch(report);
   });

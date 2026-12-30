@@ -902,6 +902,15 @@ dialog[open] {
   width: 110px;
 }
 
+#download details > * + * {
+  margin-top: 12px;
+}
+
+#download summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
 .warning {
   padding: 10px 14px;
   border-radius: 8px;

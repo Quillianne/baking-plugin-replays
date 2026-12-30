@@ -54,7 +54,7 @@ test("goes from the code of Epic to the access of the game", async (context) => 
     const body = Object.fromEntries(new URLSearchParams(await bodyOf(request)));
     asked.push([`${request.method} ${request.url}`, body]);
     const answers: Record<string, object> = {
-      "/launcher/token": { access_token: "wide", refresh_token: "next", expires_in: 60, refresh_expires: 120 },
+      "/launcher/token": { account_id: "abc", access_token: "wide", refresh_token: "next", expires_in: 60, refresh_expires: 120 },
       "/launcher/exchange": { code: "exchange" },
       "/game/token": { account_id: "abc", access_token: "narrow" },
     };
@@ -66,7 +66,7 @@ test("goes from the code of Epic to the access of the game", async (context) => 
   assert.ok(link.refreshUntil > link.accessUntil);
   const pass = await epic.pass(await epic.renew(link));
   assert.deepEqual(pass, { account: "abc", access: "narrow" });
-  await epic.end(pass);
+  await epic.end(pass, link);
   await epic.unlink(link);
   assert.deepEqual(asked.map(([request]) => request), [
     "POST /launcher/token", "POST /launcher/token", "GET /launcher/exchange", "POST /game/token",
@@ -75,6 +75,54 @@ test("goes from the code of Epic to the access of the game", async (context) => 
   assert.equal(asked[0]?.[1].code, "code");
   assert.equal(asked[1]?.[1].refresh_token, "next");
   assert.equal(asked[3]?.[1].exchange_code, "exchange");
+});
+
+test("waits until the user signed in, for the access of the game only", async (context) => {
+  const forms: URLSearchParams[] = [];
+  const answers = [
+    [400, { errorCode: "errors.com.epicgames.account.oauth.authorization_pending" }],
+    [200, { account_id: "abc", access_token: "a", refresh_token: "r", expires_in: 60, refresh_expires_in: 120 }],
+    [200, {}],
+  ] as const;
+  const host = await serve(context, async (request, response) => {
+    if (request.url === "/deviceAuthorization") {
+      const invitation = { verification_uri: "https://www.epicgames.com/activate", user_code: "ABCD", device_code: "secret", expires_in: 60, interval: 1 };
+      return void response.end(JSON.stringify(invitation));
+    }
+    forms.push(new URLSearchParams(await bodyOf(request)));
+    const [status, answer] = answers[forms.length - 1]!;
+    response.writeHead(status).end(JSON.stringify(answer));
+  });
+  const epic = new Epic("", `http://${host}`);
+  const invitation = await epic.invite();
+  assert.deepEqual([invitation.url, invitation.code], ["https://www.epicgames.com/activate", "ABCD"]);
+  const link = await epic.wait({ ...invitation, every: 5 }, new AbortController().signal);
+  assert.ok(link);
+  assert.deepEqual([link.kind, link.account, link.access, link.refresh], ["limited", "abc", "a", "r"]);
+  assert.equal(forms[1]?.get("device_code"), "secret");
+  const pass = await epic.pass(link);
+  assert.deepEqual(pass, { account: "abc", access: "a" });
+  await epic.end(pass, link);
+  assert.equal(forms.length, 2, "the link is still needed");
+  await epic.unlink(link);
+  assert.equal(forms[2]?.get("token"), "a");
+});
+
+test("stops waiting when the user gives up, or when Epic refuses", async (context) => {
+  const host = await serve(context, (_, response) => {
+    response.writeHead(400).end(JSON.stringify({ errorCode: "errors.access_denied" }));
+  });
+  const epic = new Epic("", `http://${host}`);
+  const invitation = { url: "", code: "", secret: "", until: Date.now() + 60_000, every: 5 };
+  await assert.rejects(epic.wait(invitation, new AbortController().signal), Refused);
+  assert.equal(await epic.wait(invitation, AbortSignal.abort()), null);
+});
+
+test("only shows a page of Epic", async (context) => {
+  const host = await serve(context, (_, response) => {
+    response.end(JSON.stringify({ verification_uri: "https://epicgames.com.example.org/", user_code: "A", device_code: "B" }));
+  });
+  await assert.rejects(new Epic("", `http://${host}`).invite());
 });
 
 test("tells when Epic refuses, without what it said", async (context) => {

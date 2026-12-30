@@ -12,11 +12,16 @@ const en = {
   note: "After you close the game, without saving them yourself. Your matches then have their analysis.",
   warning:
     "This is not an official access. It asks the servers as the game does, which the terms of Epic and Psyonix do not provide for: nobody can promise that it is without risk for your account. It may also stop working after an update of the game.",
+  signIn: "Sign in to Epic",
+  limitedNote: "This access only reaches the game. It ends after 8 hours without BakingCore, and you then sign in again.",
+  code: (code: string) => `Check that the page of Epic shows the code ${code}. This goes on by itself then.`,
+  cancel: "Cancel",
+  lasting: "Stay signed in for longer",
   steps: ["Open the page of Epic and sign in. Your password never comes here.", "It then shows a few lines of text. Copy all of it.", "Paste it here at once: it only works for a few minutes, and once."],
   open: "Open the page of Epic",
   paste: "What Epic shows",
   link: "Link my account",
-  linkNote: "This gives the same access as the Epic launcher, which reaches your whole account. Your system keeps it locked on this PC. Do not show or send this text to anyone.",
+  lastingNote: "You will rarely have to sign in again, but this gives the same access as the Epic launcher, far beyond the game. Your system keeps it locked on this PC, which does not stop a virus already there. Never show or send the text of Epic to anyone.",
   now: "Get them now",
   unlink: "Forget this account",
   working: "Looking for your last matches…",
@@ -30,7 +35,7 @@ const en = {
   problems: {
     playing: "Close Rocket League first: signing in from here could disconnect you.",
     signIn: "Epic asks you to sign in again.",
-    code: "Epic does not accept this text. Open its page again to get a new one.",
+    code: "This did not work, or took too long. Start again to get a new code.",
     version: "The servers of the game refuse, often because it was just updated. This tries again later.",
     network: "The servers did not answer as expected. Try again in a moment.",
     oldApp: "This needs a more recent version of BakingCore.",
@@ -44,11 +49,16 @@ const fr: typeof en = {
   note: "Quand tu fermes le jeu, sans avoir à les enregistrer. Tes matchs ont alors leur analyse.",
   warning:
     "Cet accès n’est pas officiel. Le plugin interroge les serveurs comme le fait le jeu, ce que les conditions d’Epic et de Psyonix ne prévoient pas : personne ne peut garantir que c’est sans risque pour ton compte. Il peut aussi cesser de marcher après une mise à jour du jeu.",
+  signIn: "Me connecter à Epic",
+  limitedNote: "Cet accès ne touche que le jeu. Il expire après 8 heures sans BakingCore, et il faut alors te reconnecter.",
+  code: (code) => `Vérifie que la page d’Epic affiche le code ${code}. La suite se fait toute seule.`,
+  cancel: "Annuler",
+  lasting: "Rester connecté plus longtemps",
   steps: ["Ouvre la page d’Epic et connecte-toi. Ton mot de passe ne passe jamais par ici.", "Elle affiche ensuite quelques lignes de texte. Copie tout.", "Colle-les ici sans attendre : elles ne marchent que quelques minutes, et une seule fois."],
   open: "Ouvrir la page d’Epic",
   paste: "Ce qu’Epic affiche",
   link: "Relier mon compte",
-  linkNote: "Cela donne le même accès que le lanceur Epic, donc à tout ton compte. Ton système le garde chiffré sur ce PC. Ne montre et n’envoie ce texte à personne.",
+  lastingNote: "Tu devras rarement te reconnecter, mais cela donne le même accès que le lanceur Epic, bien au-delà du jeu. Ton système le garde chiffré sur ce PC, ce qui n’arrête pas un virus déjà présent. Ne montre et n’envoie le texte d’Epic à personne.",
   now: "Récupérer maintenant",
   unlink: "Oublier ce compte",
   working: "Recherche de tes derniers matchs…",
@@ -62,7 +72,7 @@ const fr: typeof en = {
   problems: {
     playing: "Ferme d’abord Rocket League : une connexion depuis ici pourrait te déconnecter.",
     signIn: "Epic te demande de te reconnecter.",
-    code: "Epic n’accepte pas ce texte. Rouvre sa page pour en avoir un nouveau.",
+    code: "La connexion n’a pas marché ou a pris trop de temps. Recommence pour avoir un nouveau code.",
     version: "Les serveurs du jeu refusent, souvent à cause d’une mise à jour récente. Le plugin réessaiera plus tard.",
     network: "Les serveurs n’ont pas répondu comme prévu. Réessaie dans un moment.",
     oldApp: "Il faut une version plus récente de BakingCore.",
@@ -103,11 +113,20 @@ export function followDownload(
     return label;
   };
 
-  const signIn = (working: boolean): HTMLElement[] => {
+  const pageOfEpic = (url: string) => {
     const page = create("a", "button main", text.open);
-    page.href = SIGN_IN;
+    page.href = url;
     page.target = "_blank";
     page.rel = "noreferrer";
+    return page;
+  };
+
+  const signIn = ({ invitation, working }: DownloadState): HTMLElement[] => {
+    if (invitation) {
+      const cancel = button(text.cancel, () => void call("unlinkDownload", null));
+      return [create("p", "", text.code(invitation.code)), row(pageOfEpic(invitation.url), cancel)];
+    }
+    const limited = button(text.signIn, () => void call("linkDownload", {}), "main");
     const steps = create("ol");
     steps.append(...text.steps.map((step) => create("li", "", step)));
     // Hidden like a password: this page may be on a stream.
@@ -120,18 +139,27 @@ export function followDownload(
       if (input.value) void call("linkDownload", { code: input.value });
       input.value = "";
     });
-    link.disabled = working;
-    return [steps, row(page), row(input, link), soft(text.linkNote)];
+    limited.disabled = link.disabled = working;
+    const lasting = create("details");
+    lasting.append(
+      create("summary", "", text.lasting),
+      create("p", "warning small", text.lastingNote),
+      steps,
+      row(pageOfEpic(SIGN_IN)),
+      row(input, link),
+    );
+    return [row(limited), soft(text.limitedNote), lasting];
   };
 
-  const account = ({ linked, working, problem, lastAt, added }: DownloadState): HTMLElement[] => {
-    if (!linked) return problem === "oldApp" || problem === "noSecrets" ? [] : signIn(working);
+  const account = (state: DownloadState): HTMLElement[] => {
+    const { linked, working, problem, lastAt, added } = state;
+    if (!linked) return problem === "oldApp" || problem === "noSecrets" ? [] : signIn(state);
     const when = lastAt && new Date(lastAt).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
     const now = button(text.now, () => void call("downloadNow", null), "main");
     now.disabled = working;
     return [
       ...(working || !problem ? [soft(working ? text.working : when ? text.last(when, added ?? 0) : text.never)] : []),
-      ...(problem === "signIn" ? signIn(working) : []),
+      ...(problem === "signIn" ? signIn(state) : []),
       row(...(problem === "signIn" ? [] : [now]), button(text.unlink, () => void call("unlinkDownload", null))),
     ];
   };

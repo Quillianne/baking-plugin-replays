@@ -783,8 +783,12 @@
           "type": "boolean"
         },
         "linked": {
-          "type": "boolean",
-          "description": "The user signed in to Epic."
+          "enum": [
+            "limited",
+            "lasting",
+            null
+          ],
+          "description": "How the user signed in to Epic. `limited` only reaches the game, and ends after 8 hours without the app. `lasting` is the access of the Epic launcher."
         },
         "working": {
           "type": "boolean"
@@ -828,6 +832,29 @@
         "almostFull": {
           "type": "boolean",
           "description": "Many matches since then: the first ones will soon leave the history of the game."
+        },
+        "invitation": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The page of Epic to open, while the user signs in for a limited link.",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "until": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "url",
+            "code",
+            "until"
+          ]
         }
       },
       "required": [
@@ -3203,7 +3230,7 @@
       }
     },
     "linkDownload": {
-      "description": "Only for the page of this plugin. Links the account, with what the user copied from the page of Epic.",
+      "description": "Only for the page of this plugin. Links the account. Without `code`, invites the user to sign in for a limited link. Otherwise makes a lasting one, with what the user copied from the page of Epic.",
       "input": {
         "type": "object",
         "properties": {
@@ -3211,10 +3238,7 @@
             "type": "string",
             "maxLength": 2000
           }
-        },
-        "required": [
-          "code"
-        ]
+        }
       }
     },
     "unlinkDownload": {

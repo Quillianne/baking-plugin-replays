@@ -83,7 +83,7 @@ try {
       report.newerVersion = found.game !== KNOWN.game;
       return lastMatches(pass, found);
     })
-    .finally(() => epic.end(pass).catch(() => {}));
+    .finally(() => epic.end(pass, link as Link).catch(() => {}));
   const some = matches.filter(({ replay }) => replay);
   report.matches = matches.length;
   report.withReplay = some.length;

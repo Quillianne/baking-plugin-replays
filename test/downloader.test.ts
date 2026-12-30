@@ -11,7 +11,8 @@ import { replayBytes } from "./replay-bytes.ts";
 
 const HOUR = 3_600_000;
 const CODE = "0123456789abcdef";
-const link = (name = "first", access = HOUR): Link => ({
+const link = (name = "first", access = HOUR, kind: Link["kind"] = "lasting"): Link => ({
+  kind, account: "abc",
   access: name, accessUntil: Date.now() + access, refresh: name, refreshUntil: Date.now() + 8 * HOUR,
 });
 const past = (id: string, replay: string | null = `https://example.org/${id}`): PastMatch => ({
@@ -26,6 +27,8 @@ async function bench(context: TestContext, changes: Partial<Tools> = {}) {
   const asked: string[] = [];
   const tools: Tools = {
     epic: {
+      invite: async () => ({ url: "https://www.epicgames.com/activate", code: "ABCD", secret: "hidden", until: Date.now() + HOUR, every: 1 }),
+      wait: async () => link("first", HOUR, "limited"),
       link: async () => link(),
       renew: async () => (asked.push("renew"), link("second")),
       pass: async ({ access }) => ({ account: "abc", access: `pass of ${access}` }),
@@ -70,6 +73,7 @@ test("asks nothing to anyone while it is off", async (context) => {
   const downloader = await open();
   assert.equal(downloader.state.enabled, false);
   await downloader.link(CODE);
+  await downloader.invite();
   await downloader.run();
   await downloader.look();
   assert.deepEqual(asked, []);
@@ -181,13 +185,53 @@ test("renews the link, and asks to sign in again when Epic refuses", async (cont
   assert.equal(last.state.problem, "signIn");
 });
 
+test("shows the page of Epic for a limited link, without its secret", async (context) => {
+  let finish = (_: Link | null) => {};
+  const { open, tools, asked } = await bench(context);
+  tools.epic = { ...tools.epic, wait: () => new Promise((resolve) => (finish = resolve)) };
+  const downloader = await open();
+  await downloader.configure({ enabled: true });
+  await downloader.invite();
+  assert.equal(downloader.state.invitation?.code, "ABCD");
+  assert.ok(!JSON.stringify(downloader.state).includes("hidden"));
+  finish(link("first", HOUR, "limited"));
+  for (let tries = 0; downloader.state.lastAt === null; tries++) {
+    assert.ok(tries < 400);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.deepEqual([downloader.state.linked, downloader.state.invitation], ["limited", null]);
+  // Signed in after having given up: nothing is kept.
+  await downloader.unlink();
+  asked.length = 0;
+  await downloader.invite();
+  await downloader.unlink();
+  finish(link("late", HOUR, "limited"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(downloader.state.linked, null);
+  assert.ok(asked.includes("unlink late"));
+});
+
+test("keeps a limited link alive, but not while the game runs", async (context) => {
+  const { open, tools, secrets, stored, asked } = await bench(context);
+  stored.set("download", { enabled: true, linked: "limited", lastAt: Date.now() });
+  secrets.set("epic", JSON.stringify({ ...link("old", HOUR, "limited"), refreshUntil: Date.now() + 5 * HOUR }));
+  const downloader = await open();
+  tools.isGameRunning = async () => true;
+  await downloader.look();
+  assert.deepEqual(asked, []);
+  tools.isGameRunning = async () => false;
+  await downloader.look();
+  await downloader.look();
+  assert.deepEqual(asked, ["renew"]);
+});
+
 test("forgets the account, here and at Epic", async (context) => {
   const { linked, asked, secrets } = await bench(context);
   const downloader = await linked();
   await downloader.unlink();
   assert.ok(asked.includes("unlink first"));
   assert.equal(secrets.size, 0);
-  assert.equal(downloader.state.linked, false);
+  assert.equal(downloader.state.linked, null);
 });
 
 test("says when the copied text is not a code of Epic", async (context) => {
@@ -195,7 +239,7 @@ test("says when the copied text is not a code of Epic", async (context) => {
   const downloader = await open();
   await downloader.configure({ enabled: true });
   await downloader.link("not a code");
-  assert.deepEqual([downloader.state.problem, downloader.state.linked], ["code", false]);
+  assert.deepEqual([downloader.state.problem, downloader.state.linked], ["code", null]);
 });
 
 test("does not sign in when the secrets cannot be kept", async (context) => {
@@ -204,7 +248,7 @@ test("does not sign in when the secrets cannot be kept", async (context) => {
   const downloader = await open();
   await downloader.configure({ enabled: true });
   await downloader.link(CODE);
-  assert.deepEqual([downloader.state.problem, downloader.state.linked], ["noSecrets", false]);
+  assert.deepEqual([downloader.state.problem, downloader.state.linked], ["noSecrets", null]);
 });
 
 test("keeps what comes when one fails, and refuses what is not a replay", async (context) => {

@@ -5,6 +5,7 @@ import {
   PATH,
   type Analysis,
   type Answer,
+  type Control,
   type Happening,
   type Inputs,
   type Kind,
@@ -382,15 +383,18 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showMap);
 
 // The teams
 
+const percent = (value: number) => `${Math.round(value * 100)} %`;
 const COMPARED: { name: string; of: keyof TeamFigures; write: (value: number) => string }[] = [
   { name: text.teamBoost, of: "boost", write: (value) => Math.round(value).toLocaleString(language) },
   { name: text.teamSpeed, of: "speed", write: (value) => `${Math.round(value)} km/h` },
-  { name: text.possession, of: "possession", write: (value) => `${Math.round(value * 100)} %` },
-  { name: text.territory, of: "territory", write: (value) => `${Math.round(value * 100)} %` },
+  { name: text.possession, of: "possession", write: percent },
+  { name: text.territory, of: "territory", write: percent },
 ];
 
-function showTeams({ teams }: Analysis, isReplay: boolean): void {
+function showTeams({ teams, control }: Analysis, isReplay: boolean): void {
   const rows = COMPARED.flatMap(({ name, of, write }) => {
+    // Better than the estimate, and never beside it: they are not the same thing.
+    if (of === "possession" && control) return [controlRow(control)];
     const [blue, orange] = [teams?.[0][of] ?? null, teams?.[1][of] ?? null];
     if (blue === null || orange === null) return [];
     const row = create("div");
@@ -406,8 +410,27 @@ function showTeams({ teams }: Analysis, isReplay: boolean): void {
   find("teams").replaceChildren(...rows);
   find("teams-note").textContent = [
     teams?.[0].boost == null || teams[1].boost === null ? text.playingNote : text.boostNote,
-    isReplay ? text.possessionNote : text.estimateNote,
+    control
+      ? text.controlNote(percent(control.contested), percent(control.free))
+      : isReplay
+        ? text.possessionNote
+        : text.estimateNote,
   ].join(" ");
+}
+
+function controlRow({ blue, orange }: Control): HTMLElement {
+  const row = create("div");
+  const name = create("dt", "", text.control);
+  const bar = create("dd", "bar");
+  const [ofBlue, neutral] = [create("div"), create("div", "neutral")];
+  ofBlue.style.width = `${blue * 100}%`;
+  // What is left once both are rounded, so that they add up.
+  const rest = 100 - Math.round(blue * 100) - Math.round(orange * 100);
+  neutral.style.width = `${(1 - blue - orange) * 100}%`;
+  neutral.textContent = `${text.neutral} ${rest} %`;
+  bar.append(ofBlue, neutral);
+  row.append(name, create("dd", "blue", percent(blue)), bar, create("dd", "orange", percent(orange)));
+  return row;
 }
 
 // The players

@@ -37,6 +37,17 @@ export function gameFolders(documents: string[]): string[] {
   );
 }
 
+/** Of these, the one that the game used last, or `null` when there is none. */
+export async function lastUsed(folders: string[]): Promise<string | null> {
+  const found = await Promise.all(
+    folders.map(async (folder) => {
+      const details = await stat(folder).catch(() => null);
+      return details?.isDirectory() ? [{ folder, at: details.mtimeMs }] : [];
+    }),
+  );
+  return found.flat().toSorted((a, b) => b.at - a.at)[0]?.folder ?? null;
+}
+
 /** Where a PC may keep the documents of its user. */
 export async function documentFolders(): Promise<string[]> {
   const home = homedir();
@@ -66,6 +77,9 @@ export class ReplayFolders {
   readonly #downloaded: string | null;
   /** Headers already read, by path, with the date of the file. */
   readonly #known = new Map<string, SavedReplay>();
+
+  /** Names of replays elsewhere, lowercase, whose files have the date of their match too. */
+  dated: ReadonlySet<string> = new Set();
 
   /** `downloaded` is the one, if any, whose files have the date of their match. */
   constructor(folders: string[], downloaded: string | null = null) {
@@ -100,6 +114,7 @@ export class ReplayFolders {
   }
 
   async #isDownloaded(path: string): Promise<boolean> {
+    if (this.dated.has(nameOf(path).toLowerCase())) return true;
     if (this.#downloaded === null) return false;
     return dirname(path) === (await realpath(this.#downloaded).catch(() => null));
   }

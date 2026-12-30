@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -50,6 +50,8 @@ async function bench(context: TestContext, changes: Partial<Tools> = {}) {
       set: async (key, value) => void stored.set(key, structuredClone(value)),
     },
     saved: async () => new Set(),
+    gameFolder: async () => null,
+    placed: () => {},
     changed: () => {},
     warn: () => {},
     ...changes,
@@ -276,4 +278,50 @@ test("removes the oldest above the limit, and nothing else", async (context) => 
   await downloader.configure({ limit: 1 });
   assert.equal(downloader.state.limit, 100);
   assert.deepEqual((await readdir(folder)).sort(), ["2.replay", "3.replay", "notes.txt"]);
+});
+
+test("puts the next ones in the folder of the game, and never removes nor replaces there", async (context) => {
+  let names: string[] = [];
+  const game = await mkdtemp(join(tmpdir(), "game-"));
+  context.after(() => rm(game, { recursive: true }));
+  const { open, folder } = await bench(context, { gameFolder: async () => game, placed: (next) => (names = next) });
+  await writeFile(join(game, "B.replay"), "mine");
+  await writeFile(join(game, "old.replay"), Buffer.alloc(110 * 1024 * 1024));
+  const downloader = await open();
+  await downloader.configure({ enabled: true, place: "game", limit: 100 });
+  await downloader.link(CODE);
+  await downloader.run();
+  assert.deepEqual((await readdir(game)).sort(), ["A.replay", "B.replay", "old.replay"]);
+  assert.equal(await readFile(join(game, "B.replay"), "utf8"), "mine");
+  assert.deepEqual(await readdir(folder), []);
+  assert.ok(names.includes("A"));
+  assert.ok(Math.abs((await stat(join(game, "A.replay"))).mtimeMs - (Date.now() - HOUR)) < 10_000);
+});
+
+test("uses its own folder when the one of the game is not there", async (context) => {
+  const { linked, folder } = await bench(context);
+  const downloader = await linked();
+  await rm(join(folder, "A.replay"));
+  await downloader.configure({ place: "game" });
+  assert.deepEqual([downloader.state.place, downloader.state.hasGame], ["game", false]);
+  assert.deepEqual(await readdir(folder), ["B.replay"]);
+  assert.equal(await downloader.canKeep("B"), false);
+  assert.equal(await downloader.keepInGame("B"), false);
+});
+
+test("moves a chosen replay to the folder of the game, with its date", async (context) => {
+  const game = await mkdtemp(join(tmpdir(), "game-"));
+  context.after(() => rm(game, { recursive: true }));
+  const { linked, folder } = await bench(context, { gameFolder: async () => game });
+  const downloader = await linked();
+  const { mtimeMs } = await stat(join(folder, "A.replay"));
+  await writeFile(join(folder, "..", "secret.replay"), "no");
+  assert.equal(await downloader.canKeep("../secret"), false);
+  assert.equal(await downloader.keepInGame("../secret"), false);
+  assert.equal(await downloader.canKeep("A"), true);
+  assert.equal(await downloader.keepInGame("A"), true);
+  assert.deepEqual([await readdir(folder), await readdir(game)], [["B.replay"], ["A.replay"]]);
+  assert.ok(Math.abs((await stat(join(game, "A.replay"))).mtimeMs - mtimeMs) < 2);
+  assert.equal(await downloader.canKeep("A"), false);
+  assert.equal(downloader.state.files, 1);
 });

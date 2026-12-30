@@ -4,7 +4,7 @@ import type { Baking } from "@bakingcore/sdk";
 import { CONTRACT, THIS_PC } from "../contract.ts";
 import { ownHandler } from "../own.ts";
 import { secretsOf } from "../secrets.ts";
-import { Downloader } from "./downloader.ts";
+import { Downloader, type Tools } from "./downloader.ts";
 import { Epic } from "./epic.ts";
 import { download, lastMatches } from "./history.ts";
 import { isGameRunning } from "./running.ts";
@@ -15,7 +15,7 @@ const LOOK_EVERY = 30_000;
 export async function downloads(
   baking: Baking,
   folder: string,
-  saved: () => Promise<Set<string>>,
+  shared: Pick<Tools, "saved" | "gameFolder" | "placed">,
 ): Promise<void> {
   const report = (error: Error) => baking.log.error(error.message);
   let ready = false;
@@ -30,7 +30,7 @@ export async function downloads(
     isGameRunning,
     secrets: secretsOf(baking),
     storage: baking.storage,
-    saved,
+    ...shared,
     changed: publish,
     warn: (message) => baking.log.warn(message),
   });
@@ -46,6 +46,8 @@ export async function downloads(
     void downloader.run().catch(report);
   });
   own("unlinkDownload", () => downloader.unlink());
+  own("canKeep", ({ name }) => downloader.canKeep(name));
+  own("keepInGame", ({ name }) => downloader.keepInGame(name));
   // Its progress is in the state.
   own("downloadNow", () => void downloader.run().catch(report));
 

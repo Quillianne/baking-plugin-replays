@@ -520,6 +520,7 @@ function show(next: Shown): void {
   }
   follow(source);
   showUpload(next);
+  showDownload(next);
 
   const said = notice(next);
   find("notice").hidden = said === null;
@@ -721,7 +722,7 @@ baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings)
 });
 
 prepareProgress(call, () => shown?.source ?? THIS_PC);
-followDownload(baking, call);
+const showDownload = followDownload(baking, call);
 const showUpload = followUpload(baking, call);
 
 addEventListener("keydown", (event) => {

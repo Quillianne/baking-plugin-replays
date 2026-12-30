@@ -53,6 +53,7 @@ async function bench(context: TestContext, changes: Partial<Tools> = {}) {
     doubles: async () => [],
     gameFolder: async () => null,
     placed: () => {},
+    linked: () => {},
     changed: () => {},
     warn: () => {},
     pause: 0,

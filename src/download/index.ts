@@ -15,7 +15,7 @@ const LOOK_EVERY = 30_000;
 export async function downloads(
   baking: Baking,
   folder: string,
-  shared: Pick<Tools, "saved" | "doubles" | "gameFolder" | "placed">,
+  shared: Pick<Tools, "saved" | "doubles" | "gameFolder" | "placed" | "linked">,
 ): Promise<void> {
   const report = (error: Error) => baking.log.error(error.message);
   let ready = false;

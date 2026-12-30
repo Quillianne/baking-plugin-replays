@@ -46,6 +46,8 @@ export interface CameraOutside {
 export class Camera {
   settings: Settings;
   #accounts: Me[];
+  /** BakingCore keeps the accounts, so this has nothing to learn. */
+  #isGiven = false;
   readonly #outside: CameraOutside;
   readonly #wanted = new Map<string, Wanted>();
   /** The last replay opened from here on each PC, by its name. */
@@ -65,9 +67,16 @@ export class Camera {
     return this.#accounts.length > 0;
   }
 
+  /** The accounts that BakingCore keeps. */
+  give(accounts: Me[]): void {
+    this.#isGiven = true;
+    this.#accounts = accounts.map(({ id }) => ({ id }));
+    this.#outside.remember(this.#accounts);
+  }
+
   /** The user plays: this is how they are found in a replay later. */
   learn({ match }: GameState): void {
-    if (match?.perspective !== "player" || match.localPlayer === null) return;
+    if (this.#isGiven || match?.perspective !== "player" || match.localPlayer === null) return;
     const player = match.players.find(({ shortcut }) => shortcut === match.localPlayer);
     if (!player || !isAccount(player.id) || sameAccount(this.#accounts[0]?.id, player.id)) return;
     const others = this.#accounts.filter(({ id }) => !sameAccount(id, player.id));

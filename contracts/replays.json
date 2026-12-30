@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.11",
+  "version": "1.12",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -766,7 +766,7 @@
         },
         "knowsMe": {
           "type": "boolean",
-          "description": "The user played at least once since this plugin is there, so it can find them."
+          "description": "An account of the user is known, so this plugin can find them."
         }
       },
       "required": [
@@ -1847,7 +1847,7 @@
             "properties": {
               "knowsMe": {
                 "type": "boolean",
-                "description": "The user is known once they have played with this plugin on that PC."
+                "description": "An account of the user of that PC is known."
               },
               "measuring": {
                 "type": "boolean",
@@ -3743,6 +3743,45 @@
         },
         "required": [
           "name"
+        ]
+      }
+    },
+    "matchPlayers": {
+      "description": "Only for the page of this plugin. The players of a replay of this PC who have an account, and whether they are the user. Null when BakingCore does not keep the accounts of the user.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "thatIsMe": {
+      "description": "Only for the page of this plugin. The user is this player of a replay. BakingCore asks them to confirm.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "player": {
+            "type": "string"
+          },
+          "team": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "player",
+          "team"
         ]
       }
     }

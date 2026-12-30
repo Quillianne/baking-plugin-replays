@@ -108,6 +108,14 @@ test("goes to the player of a moment, only if wanted", () => {
   assert.equal(sent.length, 1);
 });
 
+test("takes the accounts that BakingCore keeps, and learns no other", () => {
+  const { camera: one, remembered } = camera({}, ["Steam|12|0"]);
+  one.give([{ id: "Epic|34" }]);
+  one.learn({ connection: "connected", match: match({ perspective: "player", savedReplay: null, localPlayer: 1 }) });
+  assert.deepEqual(one.accounts, [{ id: "Epic|34" }]);
+  assert.deepEqual(remembered, [["Epic|34"]]);
+});
+
 test("remembers the accounts of the user, and no bot", () => {
   const { camera: one, remembered } = camera({}, []);
   const plays = (localPlayer: number, changes: Partial<Match> = {}): GameState => ({

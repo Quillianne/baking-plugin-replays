@@ -17,6 +17,7 @@
   "pages": {
     "analysis": { "kind": "panel", "title": { "en": "Analysis", "fr": "Analyse" }, "file": "index.html" }
   },
+  "uses": { "baking.accounts": { "version": "1.0", "optional": true } },
   "provides": ["contracts/replays.json"],
   "extends": [
     {

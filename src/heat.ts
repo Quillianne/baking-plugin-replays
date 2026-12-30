@@ -40,17 +40,17 @@ export function spent(paths: number[][]): Grid {
   return { ...FINE, values };
 }
 
-/** In cells: enough to join the path of one car, not to hide its detail. */
-const SPREAD = 1.2;
-/** To compare two teams, the area counts more than the path. */
-export const WIDE = 2;
+/** In cells: areas, rather than the path of each car. */
+export const SPREAD = 2.4;
+/** To compare two teams, or for a short time that has few places. */
+export const WIDE = 3.2;
 
 /**
  * What each level leaves outside, as a part of all the time: the last level holds
- * the places that make up the first 12% of it. Going by time rather than by the
+ * the places that make up the first 17% of it. Going by time rather than by the
  * highest cell, a long wait at the kick-off does not fade the rest.
  */
-const HELD = [0.92, 0.78, 0.6, 0.42, 0.26, 0.12];
+const HELD = [0.92, 0.75, 0.55, 0.35, 0.17];
 export const LEVELS = HELD.length;
 
 export function smooth({ columns, rows, values }: Grid, spread = SPREAD): Grid {
@@ -87,15 +87,15 @@ export function thresholds({ values }: Grid): number[] {
 /** The level at each point of a picture, from 0 for nothing to `LEVELS`. */
 export function levels(grid: Grid, width: number, height: number): Uint8Array {
   const starts = thresholds(grid);
-  return drawn([grid], width, height, (value) => {
+  return plainer(drawn([grid], width, height, (value) => {
     let level = 0;
     while (level < LEVELS && value >= (starts[level] ?? Infinity)) level++;
     return level;
-  });
+  }), width);
 }
 
 /** How much more one team was there than the other, for each of the `SIDES`. */
-const MORE = [0.2, 0.45, 0.75];
+const MORE = [0.1, 0.45];
 export const SIDES = MORE.length;
 export const CONTESTED = SIDES * 2 + 1;
 /** Parts of the usual most: hardly anyone, then enough to call it contested. */
@@ -112,18 +112,58 @@ export function sides(blue: Grid, orange: Grid, width: number, height: number): 
   const both = grids[0].values.map((value, at) => value + (grids[1].values[at] ?? 0));
   const sorted = both.filter((value) => value > 0).sort((a, b) => a - b);
   const most = sorted[Math.floor(sorted.length * 0.98)] ?? Infinity;
-  return drawn(grids, width, height, (a, b) => {
+  return plainer(drawn(grids, width, height, (a, b) => {
     const time = a + b;
     if (time < most * HARDLY) return 0;
     const level = MORE.filter((part) => Math.abs(a - b) / time >= part).length;
     if (level === 0) return time >= most * BUSY ? CONTESTED : 0;
     return a > b ? level : SIDES + level;
-  });
+  }), width);
 }
 
 function shared(grid: Grid): Grid {
   const total = grid.values.reduce((sum, value) => sum + value, 0) || 1;
   return { ...grid, values: grid.values.map((value) => value / total) };
+}
+
+/** As a part of the picture. Smaller spots only make it harder to read. */
+const SMALLEST = 0.0022;
+
+/** Gives each small spot to the zone that surrounds it the most. */
+export function plainer(picture: Uint8Array, width: number): Uint8Array {
+  const smallest = picture.length * SMALLEST;
+  const seen = new Uint8Array(picture.length);
+  const spot = new Int32Array(picture.length);
+  for (let start = 0; start < picture.length; start++) {
+    if (seen[start]) continue;
+    const level = picture[start] ?? 0;
+    const around = new Array<number>(CONTESTED + LEVELS).fill(0);
+    let size = 1;
+    spot[0] = start;
+    seen[start] = 1;
+    const visit = (at: number) => {
+      const other = picture[at] ?? 0;
+      if (other !== level) around[other] = (around[other] ?? 0) + 1;
+      else if (!seen[at]) {
+        seen[at] = 1;
+        spot[size++] = at;
+      }
+    };
+    for (let next = 0; next < size; next++) {
+      const at = spot[next] ?? 0;
+      const x = at % width;
+      if (x > 0) visit(at - 1);
+      if (x < width - 1) visit(at + 1);
+      if (at >= width) visit(at - width);
+      if (at < picture.length - width) visit(at + width);
+    }
+    const most = Math.max(...around);
+    if (size < smallest && most > 0) {
+      const into = around.indexOf(most);
+      for (let index = 0; index < size; index++) picture[spot[index] ?? 0] = into;
+    }
+  }
+  return picture;
 }
 
 /** Finds the values between the cells, so that the edges are smooth. */

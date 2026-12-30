@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PATH } from "../src/contract.ts";
-import { CONTESTED, LEVELS, SIDES, levels, sides, smooth, spent, thresholds, type Grid } from "../src/heat.ts";
+import { CONTESTED, LEVELS, SIDES, levels, plainer, sides, smooth, spent, thresholds, type Grid } from "../src/heat.ts";
 
 const grid = (columns: number, rows: number, filled: Record<number, number>): Grid => ({
   columns, rows, values: Array.from({ length: columns * rows }, (_, at) => filled[at] ?? 0),
@@ -45,4 +45,19 @@ test("tells which team was there more, and where both were often", () => {
   assert.deepEqual([...picture.slice(0, 4)], [SIDES, 1, CONTESTED, SIDES * 2]);
   // Hardly anyone.
   assert.deepEqual([picture[9], picture[10]], [0, 0]);
+});
+
+test("a small spot joins the zone around it, and a large one stays", () => {
+  const [width, height] = [100, 60];
+  const picture = new Uint8Array(width * height).fill(2);
+  const fill = (x: number, y: number, size: number, level: number) => {
+    for (let row = y; row < y + size; row++) picture.fill(level, row * width + x, row * width + x + size);
+  };
+  fill(10, 10, 3, 4);
+  fill(50, 20, 12, 1);
+  // In the corner, without going round to the other side.
+  fill(97, 0, 3, 5);
+  plainer(picture, width);
+  assert.deepEqual([picture[11 * width + 11], picture[25 * width + 55], picture[99]], [2, 1, 2]);
+  assert.equal(picture.filter((level) => level !== 2).length, 144);
 });

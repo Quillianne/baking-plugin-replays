@@ -160,7 +160,7 @@ export function prepareField({ position, isHeld }: Cursor) {
         ? touches
             .filter(([, , team]) => now === EVERY_TOUCH || now === `${team}:`)
             .map(([x, y, team]) => dot(x * 120, y * 82, 0.9, teamColor(team)))
-        : playersAt(all, step, of)),
+        : playersAt(all, step, of, text.ball)),
     );
   }
 
@@ -213,7 +213,7 @@ function dot(x: number, y: number, size: number, color: string): SVGElement {
 }
 
 /** Everyone at the cursor, with those that the user does not look at behind the others. */
-function playersAt(all: Presence[], step: number, of: Presence | undefined): SVGElement[] {
+function playersAt(all: Presence[], step: number, of: Presence | undefined, ballName: string): SVGElement[] {
   const isLooked = (one: Presence) =>
     !of || of.team === null || one.team === null || (one.team === of.team && (of.player === "" || one.player === of.player));
   const cars = new Map(all.flatMap((one) => {
@@ -221,30 +221,48 @@ function playersAt(all: Presence[], step: number, of: Presence | undefined): SVG
     // Whole, even along a wall.
     return car ? [[one, [inside(car.x / FIELD.length, 120), inside(car.y / FIELD.width, 82)] as const]] : [];
   }));
-  return [false, true].map((looked) => {
+  /** Under its dot, or above when it would hide someone just below. */
+  const nameOf = (one: Presence, name: string, x: number, y: number) => {
+    const half = name.length * 0.7;
+    const hides = [...cars].some(
+      ([other, [otherX, otherY]]) => other !== one && Math.abs(otherX - x) < 7 && otherY >= y && otherY - y < 6,
+    );
+    const element = shape("text", {
+      x: Math.min(Math.max(x, half), 120 - half),
+      y: y > 76 || (hides && y > 6) ? y - 2.6 : y + 4.3,
+    });
+    element.textContent = name;
+    return element;
+  };
+  const groups = [false, true].map((looked) => {
     const group = shape("g", { class: !looked ? "now others" : of && of.team !== null ? "now chosen" : "now" });
     const names: SVGElement[] = [];
     for (const one of all.filter((one) => isLooked(one) === looked)) {
       const place = cars.get(one);
       if (!place) continue;
       const [x, y] = place;
-      group.append(dot(x, y, one.team === null ? 1.2 : 1.7, one.team === null ? "var(--text)" : teamColor(one.team)));
       if (one.team === null) continue;
+      group.append(dot(x, y, 1.7, teamColor(one.team)));
       const short = one.player.length > LONGEST_NAME ? `${one.player.slice(0, LONGEST_NAME - 1)}…` : one.player;
-      const half = short.length * 0.7;
-      // Above when it would hide someone just below.
-      const hides = [...cars].some(
-        ([other, [otherX, otherY]]) => other !== one && Math.abs(otherX - x) < 7 && otherY >= y && otherY - y < 6,
-      );
-      const name = shape("text", {
-        x: Math.min(Math.max(x, half), 120 - half),
-        y: y > 76 || (hides && y > 6) ? y - 2.6 : y + 4.3,
-      });
-      name.textContent = short;
-      names.push(name);
+      names.push(nameOf(one, short, x, y));
     }
     // Above every dot.
     group.append(...names);
     return group;
   });
+  // Above everyone, since it is often close to a player.
+  const [ball, place] = [...cars].find(([one]) => one.team === null) ?? [];
+  if (!ball || !place) return groups;
+  const group = shape("g", { class: "now ball" });
+  group.append(dot(...place, 1.6, "var(--text)"), dot(...place, 0.5, "var(--ground)"));
+  // The mark is enough where its name would cover the one of a player.
+  const name = nameOf(ball, ballName, ...place);
+  const [x, y] = [Number(name.getAttribute("x")), Number(name.getAttribute("y"))];
+  const covers = groups.flatMap((one) => [...one.querySelectorAll("text")]).some(
+    (other) =>
+      Math.abs(Number(other.getAttribute("y")) - y) < 2.4 &&
+      Math.abs(Number(other.getAttribute("x")) - x) < (ballName.length + (other.textContent ?? "").length) * 0.7,
+  );
+  if (!covers) group.append(name);
+  return [...groups, group];
 }

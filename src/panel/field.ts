@@ -8,6 +8,10 @@ import { nameOf } from "./sides.ts";
 import { text } from "./text.ts";
 
 const LAST_SECONDS = 30;
+/** How far from a player a click still counts, in the unit of the drawing. */
+const NEAR = 4;
+/** In pixels. A press that goes further is not a click. */
+const STILL = 10;
 /** In letters, below a player. */
 const LONGEST_NAME = 14;
 const PERIODS = [["match", text.wholeMatch], ["until", text.untilCursor], ["last", text.lastSeconds]] as const;
@@ -69,6 +73,23 @@ export function prepareField({ position, isHeld }: Cursor) {
   for (const field of document.querySelectorAll(".field")) field.setAttribute("aria-label", text.field);
   find("views").setAttribute("aria-label", text.whatToSee);
   find("periods").setAttribute("aria-label", text.mapTime);
+
+  // Not a click: the browser gives none when the mark was made again before the button is
+  // released, as it is while the match goes on.
+  let pressed: { key: string; x: number; y: number } | null = null;
+  find("touches").closest("svg")?.addEventListener("pointerdown", ({ target, button, isPrimary, clientX: x, clientY: y }) => {
+    const mark = target instanceof Element ? target.closest<SVGElement>("[data-view]") : null;
+    const key = mark?.dataset.view ?? nearest(x, y);
+    pressed = key && button === 0 && isPrimary ? { key, x, y } : null;
+  });
+  addEventListener("pointercancel", () => (pressed = null));
+  addEventListener("pointerup", ({ clientX, clientY }) => {
+    if (pressed && Math.hypot(clientX - pressed.x, clientY - pressed.y) < STILL) {
+      view = pressed.key;
+      draw();
+    }
+    pressed = null;
+  });
 
   /** The one that the user chose, when this match has it. */
   function current(all: Presence[], knowsPaths: boolean): string {
@@ -187,6 +208,18 @@ export function prepareField({ position, isHeld }: Cursor) {
   };
 }
 
+/** The player or the ball at a point of the screen, or close to it. */
+function nearest(clientX: number, clientY: number): string | undefined {
+  const svg = find("touches").closest("svg");
+  const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(svg?.getScreenCTM()?.inverse());
+  let [key, least]: [string | undefined, number] = [undefined, NEAR];
+  for (const mark of find("touches").querySelectorAll<SVGCircleElement>("circle[data-view]")) {
+    const distance = Math.hypot(mark.cx.baseVal.value - x, mark.cy.baseVal.value - y);
+    if (distance < least) [key, least] = [mark.dataset.view, distance];
+  }
+  return key;
+}
+
 function showShares(part: number | null): void {
   const blue = Math.round((part ?? 0.5) * 100);
   for (const [team, share] of [...find("shares").querySelectorAll<HTMLElement>("span")].entries()) {
@@ -234,6 +267,11 @@ function playersAt(all: Presence[], step: number, of: Presence | undefined, ball
     element.textContent = name;
     return element;
   };
+  /** A click on it shows where they were. */
+  const opens = (element: SVGElement, one: Presence) => {
+    element.dataset.view = keyOf(one);
+    return element;
+  };
   const groups = [false, true].map((looked) => {
     const group = shape("g", { class: !looked ? "now others" : of && of.team !== null ? "now chosen" : "now" });
     const names: SVGElement[] = [];
@@ -242,9 +280,9 @@ function playersAt(all: Presence[], step: number, of: Presence | undefined, ball
       if (!place) continue;
       const [x, y] = place;
       if (one.team === null) continue;
-      group.append(dot(x, y, 1.7, teamColor(one.team)));
+      group.append(opens(dot(x, y, 1.7, teamColor(one.team)), one));
       const short = one.player.length > LONGEST_NAME ? `${one.player.slice(0, LONGEST_NAME - 1)}…` : one.player;
-      names.push(nameOf(one, short, x, y));
+      names.push(opens(nameOf(one, short, x, y), one));
     }
     // Above every dot.
     group.append(...names);
@@ -254,9 +292,9 @@ function playersAt(all: Presence[], step: number, of: Presence | undefined, ball
   const [ball, place] = [...cars].find(([one]) => one.team === null) ?? [];
   if (!ball || !place) return groups;
   const group = shape("g", { class: "now ball" });
-  group.append(dot(...place, 1.6, "var(--text)"), dot(...place, 0.5, "var(--ground)"));
+  group.append(opens(dot(...place, 1.6, "var(--text)"), ball), opens(dot(...place, 0.5, "var(--ground)"), ball));
   // The mark is enough where its name would cover the one of a player.
-  const name = nameOf(ball, ballName, ...place);
+  const name = opens(nameOf(ball, ballName, ...place), ball);
   const [x, y] = [Number(name.getAttribute("x")), Number(name.getAttribute("y"))];
   const covers = groups.flatMap((one) => [...one.querySelectorAll("text")]).some(
     (other) =>

@@ -722,6 +722,14 @@ label:not(.setting, .row) {
   stroke-width: 0.4;
 }
 
+#touches [data-view] {
+  cursor: pointer;
+}
+
+#touches circle[data-view]:hover {
+  stroke: var(--text);
+}
+
 /* They would not show on a map of their own color. */
 #touches .chosen circle {
   stroke: var(--text);

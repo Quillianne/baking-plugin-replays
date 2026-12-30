@@ -14,8 +14,9 @@ replay of each match of Rocket League, and shows how it was played.
     kick-offs, duels and passes, by kind and by player. Each at the time that the
     clock of the match showed, such as 4:06, or +0:32 in overtime.
   - **Field**: who holds the field at the cursor, or where a player, a team or the ball
-    was, with the place of everyone at the cursor. Below, both goals from the front with
-    where each ball went in, or was going in when someone stopped it.
+    was, with the place of everyone at the cursor. A click on one of them shows where they
+    were. Below, both goals from the front with where each ball went in, or was going in
+    when someone stopped it.
 
 ![Which team holds the field, with the place of every player](docs/field.png)
 

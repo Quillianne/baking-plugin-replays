@@ -12,6 +12,7 @@ import type { Answers } from "./matching.ts";
 import { Measurer } from "./measure.ts";
 import { Codes, callThere, openPage, propose } from "./newer.ts";
 import { Shelf } from "./shelf.ts";
+import { uploads } from "./upload/index.ts";
 
 /** The page draws again this often at most during a match. */
 const PUBLISH_EVERY = 1_000;
@@ -225,4 +226,5 @@ setInterval(() => {
 }, CAMERA_EVERY);
 setInterval(() => void desk.retry().catch(report), RETRY_EVERY);
 if (downloaded) await downloads(baking, downloaded, () => shelf.identifiers());
+await uploads(baking, folders, () => desk.isPlaying(THIS_PC));
 await baking.ready();

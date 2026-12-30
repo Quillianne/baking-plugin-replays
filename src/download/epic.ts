@@ -1,37 +1,36 @@
 /**
- * Signs in to Epic, on the page of Epic: neither the name nor the password of the
- * user ever comes here.
+ * Signs in to Epic, from a code that its own page gives: neither the name nor the
+ * password of the user ever comes here.
  *
- * Epic offers no access to the matches of a player. This asks as the game does,
- * following what the community found out, see https://github.com/dank/rlapi.
+ * Epic offers no access to the matches of a player. This asks as its launcher and the
+ * game do, following what the community found out, see https://github.com/dank/rlapi
+ * and https://github.com/derrod/legendary.
+ *
+ * What is kept is the access of the launcher, which reaches much more than the game.
+ * It only serves to get the one of the game, which lasts as long as one download.
  */
 
-const API = "https://api.epicgames.dev/epic/oauth/v2";
-/** Rocket League, as Epic knows it. The same for every player, in the game itself. */
-const CLIENT = "xyza7891p5D7s9R6Gm6moTHWGloerp7B";
-const SECRET = "Knh18du4NVlFs+3uQ+ZPpDCVto0WYf4yXP8+OcwVt1o";
+const LAUNCHER = "https://account-public-service-prod03.ol.epicgames.com/account/api/oauth";
+const GAME = "https://api.epicgames.dev/epic/oauth/v2";
+/** As Epic knows its launcher and Rocket League. The same for every player. */
+const LAUNCHER_CLIENT = "34a02cf8f4414e29b15921876da36f9a:daafbccc737745039dffe53d94fc76cf";
+const GAME_CLIENT = "xyza7891p5D7s9R6Gm6moTHWGloerp7B:Knh18du4NVlFs+3uQ+ZPpDCVto0WYf4yXP8+OcwVt1o";
 const DEPLOYMENT = "da32ae9c12ae40e8a112c52e1f17f3ba";
 const TIMEOUT = 30_000;
 
-/** What the user has to do. */
-export interface Invitation {
-  /** The page of Epic. */
-  url: string;
-  /** To check there that it is the same one. */
-  code: string;
-  /** Milliseconds since the Unix epoch. */
-  until: number;
-  every: number;
-  secret: string;
+/** The access of the launcher. */
+export interface Link {
+  access: string;
+  accessUntil: number;
+  /** Gives a new link, once. */
+  refresh: string;
+  refreshUntil: number;
 }
 
+/** The access of the game. */
 export interface Pass {
   account: string;
   access: string;
-  accessUntil: number;
-  /** Gives a new pass, once. */
-  refresh: string;
-  refreshUntil: number;
 }
 
 /** Epic says no, which trying again would not change. */
@@ -45,109 +44,91 @@ export class Refused extends Error {
   }
 }
 
+type Fields = Record<string, unknown>;
+
 export class Epic {
-  readonly #api: string;
+  readonly #launcher: string;
+  readonly #game: string;
 
-  constructor(api = API) {
-    this.#api = api;
+  constructor(launcher = LAUNCHER, game = GAME) {
+    this.#launcher = launcher;
+    this.#game = game;
   }
 
-  async invite(): Promise<Invitation> {
-    const answer = await this.#ask("deviceAuthorization", { client_id: CLIENT });
-    const url = text(answer.verification_uri_complete) ?? text(answer.verification_uri);
-    const [code, secret] = [text(answer.user_code), text(answer.device_code)];
-    if (!url || !code || !secret || !isOfEpic(url)) throw new Error("Epic gave no page to sign in");
-    return {
-      url,
-      code,
-      secret,
-      until: Date.now() + (number(answer.expires_in) ?? 600) * 1000,
-      every: Math.max(number(answer.interval) ?? 10, 1) * 1000,
-    };
+  link(code: string): Promise<Link> {
+    return this.#link({ grant_type: "authorization_code", code });
   }
 
-  /** Waits for the user to finish on the page of Epic. `null` when they did not in time. */
-  async wait(invitation: Invitation, signal: AbortSignal): Promise<Pass | null> {
-    let { every } = invitation;
-    while (Date.now() + every < invitation.until) {
-      if (!(await pause(every, signal))) return null;
-      try {
-        return await this.#pass({ grant_type: "device_code", device_code: invitation.secret });
-      } catch (error) {
-        if (!(error instanceof Refused)) continue;
-        if (error.code.endsWith("slow_down")) every += 5000;
-        // Any other one means that the user has not finished.
-        else if (/denied|expired|cancel/.test(error.code)) throw error;
-      }
-    }
-    return null;
+  renew({ refresh }: Link): Promise<Link> {
+    return this.#link({ grant_type: "refresh_token", refresh_token: refresh });
   }
 
-  refresh({ refresh }: Pass): Promise<Pass> {
-    return this.#pass({ grant_type: "refresh_token", refresh_token: refresh });
+  async pass({ access }: Link): Promise<Pass> {
+    const exchange = await ask(`${this.#launcher}/exchange`, { headers: { Authorization: `bearer ${access}` } });
+    const answer = await ask(
+      `${this.#game}/token`,
+      form(GAME_CLIENT, {
+        grant_type: "exchange_code",
+        exchange_code: needed(exchange.code),
+        deployment_id: DEPLOYMENT,
+        scope: "basic_profile",
+      }),
+    );
+    return { account: needed(answer.account_id), access: needed(answer.access_token) };
   }
 
-  /** Ends the pass at Epic too. */
-  async revoke({ access }: Pass): Promise<void> {
-    await this.#ask("revoke", { token: access });
+  /** Ends the access of the game. */
+  async end({ access }: Pass): Promise<void> {
+    await ask(`${this.#game}/revoke`, form(GAME_CLIENT, { token: access }));
   }
 
-  async #pass(form: Record<string, string>): Promise<Pass> {
-    const answer = await this.#ask("token", {
-      ...form,
-      deployment_id: DEPLOYMENT,
-      scope: "basic_profile",
+  /** Ends the access of the launcher that was given here, and no other. */
+  async unlink({ access }: Link): Promise<void> {
+    await ask(`${this.#launcher}/sessions/kill/${encodeURIComponent(access)}`, {
+      method: "DELETE",
+      headers: { Authorization: `bearer ${access}` },
     });
-    const [account, access] = [text(answer.account_id), text(answer.access_token)];
-    const refresh = text(answer.refresh_token);
-    if (!account || !access || !refresh) throw new Error("Epic gave an incomplete answer");
-    const after = (seconds: unknown) => Date.now() + (number(seconds) ?? 0) * 1000;
+  }
+
+  async #link(content: Record<string, string>): Promise<Link> {
+    const answer = await ask(
+      `${this.#launcher}/token`,
+      form(LAUNCHER_CLIENT, { ...content, token_type: "eg1" }),
+    );
+    const access = needed(answer.access_token);
+    const accessUntil = after(answer.expires_in);
     return {
-      account,
       access,
-      accessUntil: after(answer.expires_in),
-      refresh,
-      refreshUntil: after(answer.refresh_expires_in),
+      accessUntil,
+      refresh: needed(answer.refresh_token),
+      refreshUntil: after(answer.refresh_expires),
     };
   }
+}
 
-  async #ask(path: string, form: Record<string, string>): Promise<Record<string, unknown>> {
-    const response = await fetch(`${this.#api}/${path}`, {
-      method: "POST",
-      headers: { Authorization: `Basic ${Buffer.from(`${CLIENT}:${SECRET}`).toString("base64")}` },
-      body: new URLSearchParams(form),
-      signal: AbortSignal.timeout(TIMEOUT),
-    });
-    const answer: unknown = await response.json().catch(() => null);
-    const known = typeof answer === "object" && answer !== null ? (answer as Record<string, unknown>) : {};
-    if (response.ok) return known;
-    if (response.status >= 500 || response.status === 429) {
-      throw new Error(`Epic does not answer well (${response.status})`);
-    }
-    throw new Refused(text(known.errorCode) ?? text(known.error) ?? String(response.status));
+function form(client: string, content: Record<string, string>): RequestInit {
+  return {
+    method: "POST",
+    headers: { Authorization: `Basic ${Buffer.from(client).toString("base64")}` },
+    body: new URLSearchParams(content),
+  };
+}
+
+async function ask(url: string, request: RequestInit): Promise<Fields> {
+  const response = await fetch(url, { ...request, signal: AbortSignal.timeout(TIMEOUT) });
+  const answer: unknown = await response.json().catch(() => null);
+  const fields = typeof answer === "object" && answer !== null ? (answer as Fields) : {};
+  if (response.ok) return fields;
+  if (response.status >= 500 || response.status === 429) {
+    throw new Error(`Epic does not answer well (${response.status})`);
   }
+  throw new Refused(text(fields.errorCode) ?? text(fields.error) ?? String(response.status));
 }
 
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
-const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-
-function isOfEpic(url: string): boolean {
-  const { protocol, hostname } = new URL(url);
-  return protocol === "https:" && /(^|\.)epicgames\.(com|dev)$/.test(hostname);
+function needed(value: unknown): string {
+  const known = text(value);
+  if (known === null) throw new Error("Epic gave an incomplete answer");
+  return known;
 }
-
-/** `false` when it was cut short. */
-function pause(time: number, signal: AbortSignal): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve(false);
-    const stop = () => {
-      clearTimeout(timer);
-      resolve(false);
-    };
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", stop);
-      resolve(true);
-    }, time);
-    signal.addEventListener("abort", stop, { once: true });
-  });
-}
+const after = (seconds: unknown) => Date.now() + (typeof seconds === "number" ? seconds : 0) * 1000;

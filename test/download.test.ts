@@ -8,9 +8,10 @@ import type { Duplex } from "node:stream";
 import { test, type TestContext } from "node:test";
 import { Epic, Refused, type Pass } from "../src/download/epic.ts";
 import { NotAccepted, download, lastMatches, readMatches, sign } from "../src/download/history.ts";
+import { SIGN_IN, codeIn } from "../src/download/page.ts";
 import { KNOWN, buildOf, latest, parse } from "../src/download/version.ts";
 
-const PASS: Pass = { account: "abc", access: "access", accessUntil: 0, refresh: "refresh", refreshUntil: 0 };
+const PASS: Pass = { account: "abc", access: "access" };
 
 async function serve(context: TestContext, answer: RequestListener, socket?: (request: IncomingMessage, stream: Duplex) => void) {
   const server = createServer(answer);
@@ -47,48 +48,52 @@ function talk(request: IncomingMessage, stream: Duplex, reply: (text: string) =>
   });
 }
 
-test("waits until the user signed in on the page of Epic", async (context) => {
-  const forms: URLSearchParams[] = [];
-  const answers = [
-    [400, { errorCode: "errors.com.epicgames.account.oauth.authorization_pending" }],
-    [200, { account_id: "abc", access_token: "a", refresh_token: "r", expires_in: 60, refresh_expires_in: 120 }],
-  ] as const;
+test("goes from the code of Epic to the access of the game", async (context) => {
+  const asked: [string | undefined, Record<string, string>][] = [];
   const host = await serve(context, async (request, response) => {
-    if (request.url === "/deviceAuthorization") {
-      const invitation = { verification_uri: "https://www.epicgames.com/activate", user_code: "ABCD", device_code: "secret", expires_in: 60, interval: 1 };
-      return void response.end(JSON.stringify(invitation));
-    }
-    forms.push(new URLSearchParams(await bodyOf(request)));
-    const [status, answer] = answers[forms.length - 1]!;
-    response.writeHead(status).end(JSON.stringify(answer));
+    const body = Object.fromEntries(new URLSearchParams(await bodyOf(request)));
+    asked.push([`${request.method} ${request.url}`, body]);
+    const answers: Record<string, object> = {
+      "/launcher/token": { access_token: "wide", refresh_token: "next", expires_in: 60, refresh_expires: 120 },
+      "/launcher/exchange": { code: "exchange" },
+      "/game/token": { account_id: "abc", access_token: "narrow" },
+    };
+    response.end(JSON.stringify(answers[request.url ?? ""] ?? {}));
   });
-  const epic = new Epic(`http://${host}`);
-  const invitation = await epic.invite();
-  assert.deepEqual([invitation.url, invitation.code], ["https://www.epicgames.com/activate", "ABCD"]);
-  const pass = await epic.wait({ ...invitation, every: 5 }, new AbortController().signal);
-  assert.deepEqual([pass?.account, pass?.access, pass?.refresh], ["abc", "a", "r"]);
-  assert.equal(forms.length, 2);
-  assert.equal(forms[1]?.get("device_code"), "secret");
+  const epic = new Epic(`http://${host}/launcher`, `http://${host}/game`);
+  const link = await epic.link("code");
+  assert.deepEqual([link.access, link.refresh], ["wide", "next"]);
+  assert.ok(link.refreshUntil > link.accessUntil);
+  const pass = await epic.pass(await epic.renew(link));
+  assert.deepEqual(pass, { account: "abc", access: "narrow" });
+  await epic.end(pass);
+  await epic.unlink(link);
+  assert.deepEqual(asked.map(([request]) => request), [
+    "POST /launcher/token", "POST /launcher/token", "GET /launcher/exchange", "POST /game/token",
+    "POST /game/revoke", "DELETE /launcher/sessions/kill/wide",
+  ]);
+  assert.equal(asked[0]?.[1].code, "code");
+  assert.equal(asked[1]?.[1].refresh_token, "next");
+  assert.equal(asked[3]?.[1].exchange_code, "exchange");
 });
 
-test("stops waiting when the user gives up, or when Epic refuses", async (context) => {
+test("tells when Epic refuses, without what it said", async (context) => {
   const host = await serve(context, (_, response) => {
-    response.writeHead(400).end(JSON.stringify({ errorCode: "errors.access_denied", errorMessage: "for abc" }));
+    response.writeHead(400).end(JSON.stringify({ errorCode: "errors.invalid", errorMessage: "for abc" }));
   });
-  const epic = new Epic(`http://${host}`);
-  const invitation = { url: "", code: "", secret: "", until: Date.now() + 60_000, every: 5 };
-  await assert.rejects(epic.wait(invitation, new AbortController().signal), (error) => {
+  await assert.rejects(new Epic(`http://${host}`).link("code"), (error) => {
     assert.ok(error instanceof Refused);
-    return !error.message.includes("abc");
+    return error.code === "errors.invalid" && !error.message.includes("abc");
   });
-  assert.equal(await epic.wait(invitation, AbortSignal.abort()), null);
 });
 
-test("only shows a page of Epic", async (context) => {
-  const host = await serve(context, (_, response) => {
-    response.end(JSON.stringify({ verification_uri: "https://epicgames.com.example.org/", user_code: "A", device_code: "B" }));
-  });
-  await assert.rejects(new Epic(`http://${host}`).invite());
+test("finds the code in what the user copied", () => {
+  const code = "0123456789abcdef0123456789abcdef";
+  assert.equal(codeIn(` ${code}\n`), code);
+  assert.equal(codeIn(`{"redirectUrl":"https://localhost/?code=x","authorizationCode":"${code}","sid":null}`), code);
+  assert.equal(codeIn("hello"), null);
+  assert.equal(codeIn('{"authorizationCode":null}'), null);
+  assert.equal(new URL(SIGN_IN).hostname, "www.epicgames.com");
 });
 
 test("reads the last matches as the game does", async (context) => {

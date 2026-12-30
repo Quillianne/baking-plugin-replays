@@ -171,8 +171,8 @@ export type DownloadProblem =
   | "playing"
   /** Epic wants the user to sign in again. */
   | "signIn"
-  /** The user did not finish on the page of Epic in time. */
-  | "expired"
+  /** What the user copied is not a code of Epic, or no longer one. */
+  | "code"
   /** The servers refuse, often because the game was just updated. */
   | "version"
   | "network"
@@ -185,8 +185,6 @@ export interface DownloadState {
   enabled: boolean;
   /** The user signed in to Epic. */
   linked: boolean;
-  /** The page of Epic to open, while the user signs in. */
-  invitation: { url: string; code: string; until: number } | null;
   working: boolean;
   problem: DownloadProblem | null;
   /** When it last worked. */
@@ -340,7 +338,7 @@ export interface Inputs {
   follow: null;
   /** Only for the page of this plugin, like the next three. */
   setDownload: { enabled?: boolean; limit?: number };
-  linkDownload: null;
+  linkDownload: { code: string };
   unlinkDownload: null;
   downloadNow: null;
 }

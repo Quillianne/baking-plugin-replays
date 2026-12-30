@@ -58,7 +58,10 @@ export async function downloads(
       return action(input);
     });
   own("setDownload", (input) => downloader.configure(input));
-  own("linkDownload", () => downloader.link());
+  own("linkDownload", async ({ code }) => {
+    await downloader.link(code);
+    void downloader.run().catch(report);
+  });
   own("unlinkDownload", () => downloader.unlink());
   // Its progress is in the state.
   own("downloadNow", () => void downloader.run().catch(report));

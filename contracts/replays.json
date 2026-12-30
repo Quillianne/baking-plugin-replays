@@ -786,29 +786,6 @@
           "type": "boolean",
           "description": "The user signed in to Epic."
         },
-        "invitation": {
-          "type": [
-            "object",
-            "null"
-          ],
-          "description": "The page of Epic to open, while the user signs in.",
-          "properties": {
-            "url": {
-              "type": "string"
-            },
-            "code": {
-              "type": "string"
-            },
-            "until": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "url",
-            "code",
-            "until"
-          ]
-        },
         "working": {
           "type": "boolean"
         },
@@ -816,7 +793,7 @@
           "enum": [
             "playing",
             "signIn",
-            "expired",
+            "code",
             "version",
             "network",
             "oldApp",
@@ -3226,7 +3203,19 @@
       }
     },
     "linkDownload": {
-      "description": "Only for the page of this plugin. Starts to sign in to Epic."
+      "description": "Only for the page of this plugin. Links the account, with what the user copied from the page of Epic.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "code"
+        ]
+      }
     },
     "unlinkDownload": {
       "description": "Only for the page of this plugin. Forgets the account."

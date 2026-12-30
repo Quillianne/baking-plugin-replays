@@ -12,8 +12,9 @@ import { join } from "node:path";
 import type { DownloadProblem, DownloadState } from "../contract.ts";
 import { parseHeader } from "../header.ts";
 import { identifier } from "../matching.ts";
-import { Refused, type Epic, type Invitation, type Pass } from "./epic.ts";
+import { Refused, type Epic, type Link, type Pass } from "./epic.ts";
 import { NotAccepted, type PastMatch } from "./history.ts";
+import { codeIn } from "./page.ts";
 import { KNOWN, type Version } from "./version.ts";
 
 const MINUTE = 60_000;
@@ -46,7 +47,7 @@ interface Kept {
 }
 
 export interface Tools {
-  epic: Pick<Epic, "invite" | "wait" | "refresh" | "revoke">;
+  epic: Pick<Epic, "link" | "renew" | "pass" | "end" | "unlink">;
   matches: (pass: Pass, version: Version) => Promise<PastMatch[]>;
   latest: () => Promise<Version | null>;
   download: (url: string) => Promise<Buffer>;
@@ -89,9 +90,7 @@ export class Downloader {
     refusedAt: null,
     version: null,
   };
-  #pass: Pass | null = null;
-  #invitation: Invitation | null = null;
-  #asking: AbortController | null = null;
+  #link: Link | null = null;
   #working = false;
   #problem: DownloadProblem | null = null;
   #files = { count: 0, bytes: 0 };
@@ -116,11 +115,6 @@ export class Downloader {
     return {
       enabled,
       linked,
-      invitation: this.#invitation && {
-        url: this.#invitation.url,
-        code: this.#invitation.code,
-        until: this.#invitation.until,
-      },
       working: this.#working,
       problem: this.#problem,
       lastAt,
@@ -140,60 +134,44 @@ export class Downloader {
     if (enabled !== undefined) {
       this.#kept.enabled = enabled;
       this.#problem = null;
-      if (!enabled) this.#asking?.abort();
+      // Better to know now than once the user has signed in.
+      if (enabled) await this.#tools.secrets.get(SECRET).catch((error: unknown) => this.#fail(error));
     }
     await this.#keep();
   }
 
-  /** Gives the page of Epic to the user, then waits for them without holding up the caller. */
-  async link(): Promise<void> {
-    if (!this.#kept.enabled || this.#asking) return;
-    const asking = new AbortController();
-    this.#asking = asking;
+  /** With what the user copied from the page of Epic, see `page.ts`. */
+  async link(copied: string): Promise<void> {
+    if (!this.#kept.enabled || this.#working) return;
+    this.#working = true;
     this.#problem = null;
-    try {
-      // Better to know now than once the user has signed in.
-      await this.#tools.secrets.get(SECRET);
-      this.#invitation = await this.#tools.epic.invite();
-    } catch (error) {
-      this.#asking = null;
-      this.#fail(error);
-      return;
-    }
     this.#tools.changed();
-    void this.#waitForUser(this.#invitation, asking);
-  }
-
-  async #waitForUser(invitation: Invitation, asking: AbortController): Promise<void> {
     try {
-      const pass = await this.#tools.epic.wait(invitation, asking.signal);
-      if (pass && asking.signal.aborted) await this.#tools.epic.revoke(pass);
-      else if (pass) {
-        await this.#remember(pass);
-        this.#kept.linked = true;
-        await this.#keep();
-      } else if (!asking.signal.aborted) this.#problem = "expired";
+      const code = codeIn(copied);
+      if (!code) throw new Refused("no_code");
+      // Before the code is used up.
+      await this.#tools.secrets.get(SECRET);
+      await this.#remember(await this.#tools.epic.link(code));
+      this.#kept.linked = true;
     } catch (error) {
       this.#fail(error);
+      if (error instanceof Refused) this.#problem = "code";
     } finally {
-      this.#asking = null;
-      this.#invitation = null;
-      this.#tools.changed();
+      this.#working = false;
+      await this.#keep();
     }
-    if (this.#kept.linked) await this.run();
   }
 
   /** Forgets the account, here and at Epic. */
   async unlink(): Promise<void> {
-    this.#asking?.abort();
-    const pass = await this.#load().catch(() => null);
-    this.#pass = null;
+    const link = await this.#load().catch(() => null);
+    this.#link = null;
     this.#kept.linked = false;
     this.#problem = null;
     await this.#tools.secrets.delete(SECRET).catch(() => {});
     await this.#keep();
     // It ends by itself later, if Epic cannot be reached.
-    if (pass) await this.#tools.epic.revoke(pass).catch(() => {});
+    if (link) await this.#tools.epic.unlink(link).catch(() => {});
   }
 
   /** A match began on this PC. */
@@ -233,8 +211,9 @@ export class Downloader {
         this.#problem = "playing";
         return;
       }
-      const pass = await this.#fresh();
-      const matches = await this.#ask(pass);
+      const pass = await this.#tools.epic.pass(await this.#fresh());
+      // It has no other use after that.
+      const matches = await this.#ask(pass).finally(() => this.#tools.epic.end(pass).catch(() => {}));
       this.#kept.refusedAt = null;
       this.#kept.played = 0;
       this.#added = await this.#save(matches);
@@ -320,23 +299,23 @@ export class Downloader {
     return files.flat();
   }
 
-  async #load(): Promise<Pass | null> {
-    const text = this.#pass ? null : await this.#tools.secrets.get(SECRET);
-    return this.#pass ?? (text === null ? null : (JSON.parse(text) as Pass));
+  async #load(): Promise<Link | null> {
+    const text = this.#link ? null : await this.#tools.secrets.get(SECRET);
+    return this.#link ?? (text === null ? null : (JSON.parse(text) as Link));
   }
 
-  async #fresh(): Promise<Pass> {
-    const pass = await this.#load();
-    if (!pass || pass.refreshUntil < Date.now()) throw new Refused("no_pass");
-    if (pass.accessUntil - MARGIN > Date.now()) return pass;
-    const next = await this.#tools.epic.refresh(pass);
+  async #fresh(): Promise<Link> {
+    const link = await this.#load();
+    if (!link) throw new Refused("no_link");
+    if (link.accessUntil - MARGIN > Date.now()) return link;
+    const next = await this.#tools.epic.renew(link);
     await this.#remember(next);
     return next;
   }
 
-  async #remember(pass: Pass): Promise<void> {
-    this.#pass = pass;
-    await this.#tools.secrets.set(SECRET, JSON.stringify(pass));
+  async #remember(link: Link): Promise<void> {
+    this.#link = link;
+    await this.#tools.secrets.set(SECRET, JSON.stringify(link));
   }
 
   #fail(error: unknown): void {

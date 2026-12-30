@@ -2,3 +2,4 @@ node_modules
 /dist
 
 /decoder/target
+try-download/

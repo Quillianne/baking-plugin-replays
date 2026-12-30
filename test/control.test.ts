@@ -33,7 +33,7 @@ test("an opponent who only follows does not contest", () => {
 
 test("does not flicker at the edge, nor when someone drives by", () => {
   // It moves a little around the distance that takes the ball.
-  const edge = decoded(100, (frame) => [frame % 2 ? 480 : 540, 5000]);
+  const edge = decoded(100, (frame) => [frame % 2 ? 960 : 1080, 5000]);
   assert.equal(control(edge, 30)?.blue, 1);
   assert.deepEqual(steady([...Array(20).fill("blue"), "contested", "free", ...Array(20).fill("blue")], 9), [["blue", 42]]);
 });

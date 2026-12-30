@@ -23,7 +23,7 @@ The game only keeps the replays that the player saves.
 | Map | Where the ball was touched | Where the ball, each team and each player were, or which team was there more: all along, up to the cursor, or during the last 30 seconds |
 | Saves | Where the ball was touched | Where the ball was going in, worked out from its speed |
 | Boost and speed | Hidden by the game for the other team while you play | Of everyone |
-| Who has the ball | Estimated possession: the last team that touched it | Ball control: the team that is alone within about 5 metres, or neutral when it is contested or free |
+| Who has the ball | Estimated possession: the last team that touched it | Ball control: the team with a player within about 10 metres, clearly closer than the other team, or neutral when it is contested or free |
 | Move in time | The game does not allow it | A click also moves the game |
 
 An update of the game can prevent the full reading of its new replays for a while.

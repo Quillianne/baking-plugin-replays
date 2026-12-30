@@ -329,15 +329,15 @@
               "properties": {
                 "blue": {
                   "type": "number",
-                  "description": "Only blue players were at the ball."
+                  "description": "Blue players were at the ball, alone or clearly closer."
                 },
                 "orange": {
                   "type": "number",
-                  "description": "Only orange players were at the ball."
+                  "description": "Orange players were at the ball, alone or clearly closer."
                 },
                 "contested": {
                   "type": "number",
-                  "description": "Players of both teams were."
+                  "description": "Players of both teams were, about as close."
                 },
                 "free": {
                   "type": "number",
@@ -938,15 +938,15 @@
                 "properties": {
                   "blue": {
                     "type": "number",
-                    "description": "Only blue players were at the ball."
+                    "description": "Blue players were at the ball, alone or clearly closer."
                   },
                   "orange": {
                     "type": "number",
-                    "description": "Only orange players were at the ball."
+                    "description": "Orange players were at the ball, alone or clearly closer."
                   },
                   "contested": {
                     "type": "number",
-                    "description": "Players of both teams were."
+                    "description": "Players of both teams were, about as close."
                   },
                   "free": {
                     "type": "number",
@@ -1598,15 +1598,15 @@
                 "properties": {
                   "blue": {
                     "type": "number",
-                    "description": "Only blue players were at the ball."
+                    "description": "Blue players were at the ball, alone or clearly closer."
                   },
                   "orange": {
                     "type": "number",
-                    "description": "Only orange players were at the ball."
+                    "description": "Orange players were at the ball, alone or clearly closer."
                   },
                   "contested": {
                     "type": "number",
-                    "description": "Players of both teams were."
+                    "description": "Players of both teams were, about as close."
                   },
                   "free": {
                     "type": "number",
@@ -1974,15 +1974,15 @@
             "properties": {
               "blue": {
                 "type": "number",
-                "description": "Only blue players were at the ball."
+                "description": "Blue players were at the ball, alone or clearly closer."
               },
               "orange": {
                 "type": "number",
-                "description": "Only orange players were at the ball."
+                "description": "Orange players were at the ball, alone or clearly closer."
               },
               "contested": {
                 "type": "number",
-                "description": "Players of both teams were."
+                "description": "Players of both teams were, about as close."
               },
               "free": {
                 "type": "number",

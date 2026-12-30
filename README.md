@@ -3,6 +3,8 @@
 A plugin for [BakingCore](https://github.com/Quillianne/BakingCore) that finds the
 replay of each match of Rocket League, and shows how it was played.
 
+![The summary of an invented match: its timeline, the teams compared and the key moments](docs/summary.png)
+
 - **Replays page**, for a replay, or live with less detail. The timeline stays at the
   top, with four parts below:
   - **Summary**: the teams compared, and the key moments with the score.
@@ -13,6 +15,9 @@ replay of each match of Rocket League, and shows how it was played.
     clock of the match showed, such as 4:06, or +0:32 in overtime.
   - **Field**: a map, and both goals from the front with where each ball went in, or
     was going in when someone stopped it.
+
+![Where the ball was, and where it went in each goal](docs/field.png)
+
 - **Progression**: your figures in your last 20 matches of a mode, with their average,
   how they change, and the last 5 beside those before. From the replays that you have.
 - **Camera**: a replay starts on you when you are in it, even if you open it from the

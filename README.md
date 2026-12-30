@@ -56,7 +56,7 @@ There are two ways to link an Epic account, and none sees your password:
 | --- | --- | --- |
 | Signs in as | The game | The Epic launcher |
 | Reaches | The game | All that the launcher does, far beyond the game |
-| Ends | After 8 hours without BakingCore | Rarely, as long as it is used |
+| Ends | After 8 hours without BakingCore | After a year without use |
 
 BakingCore keeps the access locked with a key of the system. This does not stop a
 program that already runs as you. "Forget this account" ends it at Epic too.

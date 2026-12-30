@@ -6,7 +6,7 @@ replay of each match of Rocket League, and shows how it was played.
 - **Analysis page**: a timeline of the goals, saves, shots and crossbars, a map of
   the field, and both goals from the front with where each ball went in, or was going
   in when someone stopped it. For a replay, or live with less detail.
-- **Teams compared**: boost used, average speed, possession and time spent in the
+- **Teams compared**: boost used, average speed, ball control and time spent in the
   other half, for a replay or live.
 - **Camera**: a replay starts on you when you are in it, even if you open it from the
   menus of the game. A setting also goes to the player of each moment.
@@ -23,7 +23,7 @@ The game only keeps the replays that the player saves.
 | Map | Where the ball was touched | Where the ball, each team and each player were, or which team was there more: all along, up to the cursor, or during the last 30 seconds |
 | Saves | Where the ball was touched | Where the ball was going in, worked out from its speed |
 | Boost and speed | Hidden by the game for the other team while you play | Of everyone |
-| Possession | An estimate, from the touches | The last team that touched the ball |
+| Who has the ball | Estimated possession: the last team that touched it | Ball control: the team that is alone within about 5 metres, or neutral when it is contested or free |
 | Move in time | The game does not allow it | A click also moves the game |
 
 An update of the game can prevent the full reading of its new replays for a while.

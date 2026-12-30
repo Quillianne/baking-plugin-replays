@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.3",
+  "version": "1.4",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -319,6 +319,37 @@
               },
               "minItems": 2,
               "maxItems": 2
+            },
+            "control": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Who had the ball close, as parts of the time in play that add up to 1. Only from a whole replay, and missing from what was kept before. It is not the possession, which goes by the last touch: never show one as the other.",
+              "properties": {
+                "blue": {
+                  "type": "number",
+                  "description": "Only blue players were at the ball."
+                },
+                "orange": {
+                  "type": "number",
+                  "description": "Only orange players were at the ball."
+                },
+                "contested": {
+                  "type": "number",
+                  "description": "Players of both teams were."
+                },
+                "free": {
+                  "type": "number",
+                  "description": "Nobody was."
+                }
+              },
+              "required": [
+                "blue",
+                "orange",
+                "contested",
+                "free"
+              ]
             },
             "touches": {
               "type": "array",
@@ -897,6 +928,37 @@
                 },
                 "minItems": 2,
                 "maxItems": 2
+              },
+              "control": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Who had the ball close, as parts of the time in play that add up to 1. Only from a whole replay, and missing from what was kept before. It is not the possession, which goes by the last touch: never show one as the other.",
+                "properties": {
+                  "blue": {
+                    "type": "number",
+                    "description": "Only blue players were at the ball."
+                  },
+                  "orange": {
+                    "type": "number",
+                    "description": "Only orange players were at the ball."
+                  },
+                  "contested": {
+                    "type": "number",
+                    "description": "Players of both teams were."
+                  },
+                  "free": {
+                    "type": "number",
+                    "description": "Nobody was."
+                  }
+                },
+                "required": [
+                  "blue",
+                  "orange",
+                  "contested",
+                  "free"
+                ]
               },
               "touches": {
                 "type": "array",
@@ -1527,6 +1589,37 @@
                 "minItems": 2,
                 "maxItems": 2
               },
+              "control": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Who had the ball close, as parts of the time in play that add up to 1. Only from a whole replay, and missing from what was kept before. It is not the possession, which goes by the last touch: never show one as the other.",
+                "properties": {
+                  "blue": {
+                    "type": "number",
+                    "description": "Only blue players were at the ball."
+                  },
+                  "orange": {
+                    "type": "number",
+                    "description": "Only orange players were at the ball."
+                  },
+                  "contested": {
+                    "type": "number",
+                    "description": "Players of both teams were."
+                  },
+                  "free": {
+                    "type": "number",
+                    "description": "Nobody was."
+                  }
+                },
+                "required": [
+                  "blue",
+                  "orange",
+                  "contested",
+                  "free"
+                ]
+              },
               "touches": {
                 "type": "array",
                 "description": "Live only. Each is `[x, y, team]`, from 0 to 1 on a field that lies on its side: from the blue net to the orange one, then from top to bottom."
@@ -1871,6 +1964,37 @@
             },
             "minItems": 2,
             "maxItems": 2
+          },
+          "control": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Who had the ball close, as parts of the time in play that add up to 1. Only from a whole replay, and missing from what was kept before. It is not the possession, which goes by the last touch: never show one as the other.",
+            "properties": {
+              "blue": {
+                "type": "number",
+                "description": "Only blue players were at the ball."
+              },
+              "orange": {
+                "type": "number",
+                "description": "Only orange players were at the ball."
+              },
+              "contested": {
+                "type": "number",
+                "description": "Players of both teams were."
+              },
+              "free": {
+                "type": "number",
+                "description": "Nobody was."
+              }
+            },
+            "required": [
+              "blue",
+              "orange",
+              "contested",
+              "free"
+            ]
           },
           "touches": {
             "type": "array",

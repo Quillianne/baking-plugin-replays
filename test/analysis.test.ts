@@ -25,7 +25,7 @@ function decoded(events: Decoded["events"], at: (frame: number) => number[] | nu
   const cars = players.map(() => new Float32Array(FRAMES * 3).fill(NaN));
   return {
     frames: FRAMES, players, events, ball, cars,
-    playSeconds: 100, possession: [60, 20], territory: [0, 0],
+    playSeconds: 100, play: [], possession: [60, 20], territory: [0, 0],
   };
 }
 

@@ -11,6 +11,7 @@ import {
   type Spot,
   type TeamFigures,
 } from "./contract.ts";
+import { control } from "./control.ts";
 import type { Decoded } from "./decode.ts";
 import { shares, tenth, together } from "./figures.ts";
 import type { ReplayHeader } from "./header.ts";
@@ -59,6 +60,7 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
       };
     }),
     teams: decoded && teams(decoded),
+    control: decoded && control(decoded, framesPerSecond),
     touches: [],
     presence: decoded && isUsualField(header.map) ? presence(decoded, framesPerSecond) : [],
     complete: decoded !== null,

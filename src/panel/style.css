@@ -507,6 +507,19 @@ figcaption {
   background: var(--blue);
 }
 
+.bar .neutral {
+  overflow: hidden;
+  background: var(--raised);
+  color: var(--soft);
+  font: 600 13px/20px Barlow, system-ui, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bar:has(.neutral) {
+  height: 20px;
+}
+
 /* Players */
 
 summary {

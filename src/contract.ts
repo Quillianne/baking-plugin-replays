@@ -70,6 +70,16 @@ export interface TeamFigures {
   territory: number | null;
 }
 
+/** Who had the ball close, as parts of the time that add up to 1. */
+export interface Control {
+  blue: number;
+  orange: number;
+  /** Players of both teams were at the ball. */
+  contested: number;
+  /** Nobody was. */
+  free: number;
+}
+
 /** The match of the game so far, to compare the teams. */
 export interface Figures {
   /** Of the match, in the state of the game. */
@@ -128,6 +138,8 @@ export interface Analysis {
   players: Result[];
   /** Blue, then orange. Missing from what was kept before. */
   teams?: [TeamFigures, TeamFigures] | null;
+  /** Only from a whole replay. Missing from what was kept before. */
+  control?: Control | null;
   /** Empty for a replay, which has the presence instead. */
   touches: Touch[];
   presence: Presence[];

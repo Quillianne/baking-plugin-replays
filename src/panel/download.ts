@@ -7,7 +7,7 @@ import { create, find, option, update } from "./page.ts";
 import { language } from "./text.ts";
 
 const en = {
-  title: "Automatic download",
+  title: "Automatic download on this computer",
   enable: "Get the replays of my last matches",
   note: "After you close the game, without saving them yourself. Your matches then have their analysis.",
   warning:
@@ -50,7 +50,7 @@ const en = {
 };
 
 const fr: typeof en = {
-  title: "Téléchargement automatique",
+  title: "Téléchargement automatique sur cet ordinateur",
   enable: "Récupérer les replays de mes derniers matchs",
   note: "Quand tu fermes le jeu, sans avoir à les enregistrer. Tes matchs ont alors leur analyse.",
   warning:

@@ -8,7 +8,7 @@ import { language } from "./text.ts";
 const KEY_PAGE = "https://ballchasing.com/upload";
 
 const en = {
-  title: "Upload to Ballchasing",
+  title: "Upload to Ballchasing from this computer",
   enable: "Send my new replays to ballchasing.com",
   note: "Those that you save, and those of the automatic download. A button on the page also sends an older one.",
   names: "A replay holds the names of all its players.",
@@ -32,7 +32,7 @@ const en = {
 };
 
 const fr: typeof en = {
-  title: "Envoi vers Ballchasing",
+  title: "Envoi vers Ballchasing depuis cet ordinateur",
   enable: "Envoyer mes nouveaux replays sur ballchasing.com",
   note: "Ceux que tu enregistres et ceux du téléchargement automatique. Un bouton de la page envoie aussi un replay plus ancien.",
   names: "Un replay contient le nom de tous ses joueurs.",

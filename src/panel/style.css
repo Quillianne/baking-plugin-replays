@@ -57,6 +57,7 @@ a.button {
   border: 0;
   background: var(--button);
   font-size: 13px;
+  color: inherit;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -109,6 +110,13 @@ textarea {
   padding: 0 10px;
   border: 1px solid var(--line);
   background: var(--ground);
+}
+
+/* A word, then what it is about. */
+label:not(.setting, .row) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .buttons,
@@ -454,8 +462,11 @@ textarea {
   background: var(--surface);
 }
 
-.moment[aria-pressed="true"] .sign {
-  background: var(--ground);
+/* Lighter on the dark field of the chosen one. */
+@media (prefers-color-scheme: light) {
+  .moment[aria-pressed="true"] {
+    --blue: #93a3ff;
+  }
 }
 
 .moment strong {
@@ -539,10 +550,10 @@ textarea {
   appearance: none;
   background: linear-gradient(
       to right,
-      var(--accent) calc(8px + (100% - 16px) * var(--done, 0)),
+      var(--accent) calc(100% * var(--done, 0)),
       var(--off) 0
     )
-    center / 100% 4px no-repeat;
+    center / calc(100% - 16px) 4px no-repeat;
   cursor: pointer;
 }
 

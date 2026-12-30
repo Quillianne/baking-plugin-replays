@@ -589,6 +589,13 @@ label:not(.setting, .row) {
   height: 100%;
 }
 
+/* Whose net is at each end, above the field. */
+.ends {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
 /* The walls of the drawing above. */
 .heat {
   clip-path: polygon(

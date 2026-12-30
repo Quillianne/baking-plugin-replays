@@ -338,19 +338,29 @@ const picker = find<HTMLDialogElement>("picker");
 const search = find<HTMLInputElement>("search");
 const pcs = find<HTMLSelectElement>("pcs");
 let replays: ReplayInfo[] = [];
+/** The user of a PC may take a while to answer. */
+const ASK_AGAIN = 3_000;
+let waiting: number | undefined;
 
-async function listReplays(): Promise<void> {
+async function listReplays(asked = false): Promise<void> {
+  clearTimeout(waiting);
   const source = pcs.value;
-  replays = [];
-  showReplays("…");
+  if (!asked) {
+    replays = [];
+    showReplays("…");
+  }
   const answer = await call<"list", Answer<ReplayInfo[]>>("list", { source });
   if (pcs.value !== source || !answer) return;
   if (answer.problem !== null) {
     // The page itself explains it, and offers to ask.
     const pc = sources.find(({ id }) => id === source)?.name || text.otherPc;
+    if (asked) {
+      if (picker.open) waiting = window.setTimeout(() => void listReplays(true), ASK_AGAIN);
+      return;
+    }
     const said = answer.problem === "offline" ? text.offline(pc) : `${text[answer.problem](pc)}.`;
     showReplays(said);
-    if (answer.problem !== "offline") showAsk(source);
+    if (answer.problem === "missing" || answer.problem === "refused") showAsk(source);
     return;
   }
   replays = answer.value;
@@ -360,9 +370,13 @@ async function listReplays(): Promise<void> {
 function showAsk(source: string): void {
   const button = create("button", "main", text.propose);
   button.onclick = async () => {
-    await call("propose", { source });
+    const answer = await call<"propose", { problem: Shown["problem"] }>("propose", { source });
+    if (!answer || pcs.value !== source) return;
+    // Refused for good, or away since.
+    if (answer.problem !== null) return listReplays();
     const pc = sources.find(({ id }) => id === source)?.name || text.otherPc;
     showReplays(text.askedText(pc));
+    waiting = window.setTimeout(() => void listReplays(true), ASK_AGAIN);
   };
   const item = create("li");
   item.append(button);

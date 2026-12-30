@@ -66,7 +66,7 @@ const en = {
   commands: (pc: string) => `${pc} takes no commands from here`,
   asked: "Request sent",
   askedText: (pc: string) =>
-    `Someone has to accept on ${pc}. The page will open by itself.`,
+    `Someone has to accept on ${pc}. The rest will come by itself.`,
   failed: (reason: string) => `That did not work: ${reason}`,
   kinds: {
     goal: "Goal",
@@ -151,7 +151,7 @@ const fr: typeof en = {
   refusedText: "Quelqu’un doit accepter sur ce PC, une seule fois.",
   commands: (pc) => `${pc} n’accepte pas les commandes d’ici`,
   asked: "Demande envoyée",
-  askedText: (pc) => `Quelqu’un doit accepter sur ${pc}. La page s’ouvrira toute seule.`,
+  askedText: (pc) => `Quelqu’un doit accepter sur ${pc}. La suite viendra toute seule.`,
   failed: (reason) => `Action impossible : ${reason}`,
   kinds: {
     goal: "But",

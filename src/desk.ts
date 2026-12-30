@@ -11,6 +11,10 @@ import { Live } from "./live.ts";
 
 /** The state takes a moment to show the effect of a command. */
 const COMMAND_DELAY = 1_000;
+/** A replay that the game opens again this soon is taken for the same. */
+const REOPENING = 15_000;
+/** Meanwhile, the page does not show another match for a blink. */
+const DOUBT = 1_500;
 const DEFAULT_FPS = 30;
 
 export interface Outside {
@@ -24,6 +28,10 @@ interface Game {
   live: Live | null;
   /** The replay open there. */
   replay: string | null;
+  /** The one that was just closed, in case the game opens it again. */
+  closed: { name: string; at: number } | null;
+  /** Since when the game no longer says that a replay is open. */
+  doubtSince: number | null;
 }
 
 interface Loaded {
@@ -91,11 +99,19 @@ export class Desk {
     game.state = state;
     const { match } = state;
     if (match) {
-      const replay = openReplay(match, game.replay);
+      const { closed } = game;
+      const recent = closed && Date.now() - closed.at < REOPENING ? closed.name : null;
+      const replay = openReplay(match, game.replay ?? recent);
+      if (replay === null && game.replay !== null && match.perspective !== "player") {
+        game.doubtSince ??= Date.now();
+        if (Date.now() - game.doubtSince < DOUBT) return;
+      }
+      game.doubtSince = null;
       if (replay !== game.replay) {
+        if (game.replay !== null) game.closed = { name: game.replay, at: Date.now() };
         game.replay = replay;
         // The user just opened it, and wants to see it.
-        if (replay !== null && source === this.#active()) this.#choice = null;
+        if (replay !== null && replay !== recent && source === this.#active()) this.#choice = null;
       }
       if (replay === null && !match.savedReplay && game.live?.key !== match.key) {
         game.live = new Live(match.key);
@@ -244,7 +260,7 @@ export class Desk {
   #game(source: string): Game {
     let game = this.#games.get(source);
     if (!game) {
-      game = { state: null, live: null, replay: null };
+      game = { state: null, live: null, replay: null, closed: null, doubtSince: null };
       this.#games.set(source, game);
     }
     return game;

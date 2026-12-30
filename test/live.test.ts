@@ -90,6 +90,8 @@ test("shows the match, then the replay that the user opens, then their choice", 
   await settle();
   assert.deepEqual([one.shown.kind, one.shown.name, one.shown.inGame], ["replay", "ABC", true]);
   // The game opens it again after a move, and does not say that it is one.
+  one.update(state(match({ key: "R2", perspective: "unknown" })), "local");
+  assert.equal(one.shown.name, "ABC");
   one.update(replay(30, { key: "R2", savedReplay: null }), "local");
   assert.equal(one.shown.name, "ABC");
 

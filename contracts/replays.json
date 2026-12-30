@@ -1,0 +1,1363 @@
+{
+  "name": "baking.replays",
+  "version": "1.0",
+  "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
+  "data": {
+    "shown": {
+      "description": "What the Analysis page shows: a replay, the match under way (`live`), one that is over (`match`), or `nothing`.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "pc": {
+          "type": "string",
+          "description": "Name of the PC. Empty for this one."
+        },
+        "kind": {
+          "enum": [
+            "live",
+            "replay",
+            "match",
+            "nothing"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "chosen": {
+          "type": "boolean",
+          "description": "By the user, rather than what the game shows."
+        },
+        "inGame": {
+          "type": "boolean",
+          "description": "This replay is open in the game, which `go` moves."
+        },
+        "problem": {
+          "enum": [
+            null,
+            "offline",
+            "missing",
+            "refused",
+            "commands",
+            "unreadable"
+          ]
+        },
+        "asked": {
+          "type": "boolean",
+          "description": "The user of the other PC was asked and has not answered yet."
+        },
+        "loading": {
+          "type": "boolean"
+        },
+        "analysis": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "A match told from its replay, or from what was seen live.",
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "map": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "score": {
+              "type": "array",
+              "description": "Blue then orange."
+            },
+            "seconds": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Its length."
+            },
+            "framesPerSecond": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "enum": [
+                      "goal",
+                      "save",
+                      "shot",
+                      "crossbar",
+                      "demolition",
+                      "highlight"
+                    ],
+                    "description": "A shot is told alone only when it was neither a goal nor saved. A highlight is a moment that the game kept without saying why."
+                  },
+                  "seconds": {
+                    "type": "number"
+                  },
+                  "player": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "team": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "other": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Who passed for a goal, who shot for a save, who was demolished."
+                  },
+                  "epic": {
+                    "type": "boolean"
+                  },
+                  "spot": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "Where the ball met a net, as seen from the field: `x` from the left post (0) to the right one (1), `y` from the ground (0) to the crossbar (1). `net` is the team that defends it. `expected` when the ball was going there but was stopped before.",
+                    "properties": {
+                      "net": {
+                        "enum": [
+                          0,
+                          1
+                        ]
+                      },
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "expected": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "net",
+                      "x",
+                      "y",
+                      "expected"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "seconds",
+                  "player",
+                  "team",
+                  "other",
+                  "epic",
+                  "spot"
+                ]
+              }
+            },
+            "players": {
+              "type": "array",
+              "description": "With their statistics, those of the end for a replay.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "team": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "bot": {
+                    "type": "boolean"
+                  },
+                  "score": {
+                    "type": "integer"
+                  },
+                  "goals": {
+                    "type": "integer"
+                  },
+                  "assists": {
+                    "type": "integer"
+                  },
+                  "saves": {
+                    "type": "integer"
+                  },
+                  "shots": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name",
+                  "team",
+                  "bot",
+                  "score",
+                  "goals",
+                  "assists",
+                  "saves",
+                  "shots"
+                ]
+              }
+            },
+            "touches": {
+              "type": "array",
+              "description": "Live only. Each is `[x, y, team]`, from 0 to 1 on a field that lies on its side: from the blue net to the orange one, then from top to bottom."
+            },
+            "presence": {
+              "type": "array",
+              "description": "Replays only. How long the ball (no team), a team (no player) or a player stayed in each cell of a field that lies on its side, 40 columns by 27 rows, from 0 to 99.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "player": {
+                    "type": "string"
+                  },
+                  "team": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "cells": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "player",
+                  "team",
+                  "cells"
+                ]
+              }
+            },
+            "complete": {
+              "type": "boolean",
+              "description": "False when only the start of the file could be read, or when the match was joined late."
+            }
+          },
+          "required": [
+            "title",
+            "map",
+            "score",
+            "seconds",
+            "framesPerSecond",
+            "events",
+            "players",
+            "touches",
+            "presence",
+            "complete"
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "pc",
+        "kind",
+        "name",
+        "chosen",
+        "inGame",
+        "problem",
+        "asked",
+        "loading",
+        "analysis"
+      ]
+    },
+    "keys": {
+      "description": "How the keys of this plugin look on a Stream Deck, by name. The contract `baking.stream-deck` explains it.",
+      "type": "object"
+    }
+  },
+  "functions": {
+    "list": {
+      "description": "The last hundred replays, the most recent first.",
+      "input": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The PC of the game, as given by BakingCore. This PC by default."
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Of the file, which is also its name in the game."
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Given by the player."
+                },
+                "savedAt": {
+                  "type": "integer",
+                  "description": "Milliseconds since 1970."
+                },
+                "map": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "score": {
+                  "description": "Blue then orange. Null when the file could not be read.",
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "title",
+                "savedAt",
+                "map",
+                "score"
+              ]
+            }
+          },
+          "problem": {
+            "enum": [
+              null,
+              "offline",
+              "missing",
+              "refused",
+              "commands"
+            ],
+            "description": "What prevents it on the other PC: it is not connected, it lacks this plugin or has an old one, its user did not allow it, or it takes no commands from here. `propose` solves the second and the third."
+          }
+        },
+        "required": [
+          "value",
+          "problem"
+        ]
+      }
+    },
+    "read": {
+      "description": "What happens in a replay.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The PC of the game, as given by BakingCore. This PC by default."
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A match told from its replay, or from what was seen live.",
+            "properties": {
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "map": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "score": {
+                "type": "array",
+                "description": "Blue then orange."
+              },
+              "seconds": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Its length."
+              },
+              "framesPerSecond": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "enum": [
+                        "goal",
+                        "save",
+                        "shot",
+                        "crossbar",
+                        "demolition",
+                        "highlight"
+                      ],
+                      "description": "A shot is told alone only when it was neither a goal nor saved. A highlight is a moment that the game kept without saying why."
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "player": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "other": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Who passed for a goal, who shot for a save, who was demolished."
+                    },
+                    "epic": {
+                      "type": "boolean"
+                    },
+                    "spot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Where the ball met a net, as seen from the field: `x` from the left post (0) to the right one (1), `y` from the ground (0) to the crossbar (1). `net` is the team that defends it. `expected` when the ball was going there but was stopped before.",
+                      "properties": {
+                        "net": {
+                          "enum": [
+                            0,
+                            1
+                          ]
+                        },
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "expected": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "net",
+                        "x",
+                        "y",
+                        "expected"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "seconds",
+                    "player",
+                    "team",
+                    "other",
+                    "epic",
+                    "spot"
+                  ]
+                }
+              },
+              "players": {
+                "type": "array",
+                "description": "With their statistics, those of the end for a replay.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "bot": {
+                      "type": "boolean"
+                    },
+                    "score": {
+                      "type": "integer"
+                    },
+                    "goals": {
+                      "type": "integer"
+                    },
+                    "assists": {
+                      "type": "integer"
+                    },
+                    "saves": {
+                      "type": "integer"
+                    },
+                    "shots": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "team",
+                    "bot",
+                    "score",
+                    "goals",
+                    "assists",
+                    "saves",
+                    "shots"
+                  ]
+                }
+              },
+              "touches": {
+                "type": "array",
+                "description": "Live only. Each is `[x, y, team]`, from 0 to 1 on a field that lies on its side: from the blue net to the orange one, then from top to bottom."
+              },
+              "presence": {
+                "type": "array",
+                "description": "Replays only. How long the ball (no team), a team (no player) or a player stayed in each cell of a field that lies on its side, 40 columns by 27 rows, from 0 to 99.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "player": {
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "cells": {
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "player",
+                    "team",
+                    "cells"
+                  ]
+                }
+              },
+              "complete": {
+                "type": "boolean",
+                "description": "False when only the start of the file could be read, or when the match was joined late."
+              }
+            },
+            "required": [
+              "title",
+              "map",
+              "score",
+              "seconds",
+              "framesPerSecond",
+              "events",
+              "players",
+              "touches",
+              "presence",
+              "complete"
+            ]
+          },
+          "problem": {
+            "enum": [
+              null,
+              "offline",
+              "missing",
+              "refused",
+              "commands"
+            ],
+            "description": "What prevents it on the other PC: it is not connected, it lacks this plugin or has an old one, its user did not allow it, or it takes no commands from here. `propose` solves the second and the third."
+          }
+        },
+        "required": [
+          "value",
+          "problem"
+        ]
+      }
+    },
+    "find": {
+      "description": "Looks for the replay of a match. The game only keeps those that the player saves, so there may be none yet.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The PC of the game, as given by BakingCore. This PC by default."
+          },
+          "match": {
+            "type": "object",
+            "description": "What is known of the match.",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Tells it from the others."
+              },
+              "guid": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Given by the game to online matches."
+              },
+              "startedAt": {
+                "type": "integer"
+              },
+              "endedAt": {
+                "type": "integer"
+              },
+              "score": {
+                "type": "object",
+                "properties": {
+                  "blue": {
+                    "type": "integer"
+                  },
+                  "orange": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "blue",
+                  "orange"
+                ]
+              },
+              "finished": {
+                "type": "boolean",
+                "description": "Followed to its end, so the score is the last one."
+              },
+              "players": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "As given by BakingCore."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "team"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "key",
+              "guid",
+              "startedAt",
+              "endedAt",
+              "score",
+              "finished",
+              "players"
+            ]
+          }
+        },
+        "required": [
+          "match"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "found",
+                  "unsure",
+                  "none"
+                ],
+                "description": "`unsure` when only the user can tell: ask, then call `answer`."
+              },
+              "replays": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Of the file, which is also its name in the game."
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Given by the player."
+                    },
+                    "savedAt": {
+                      "type": "integer",
+                      "description": "Milliseconds since 1970."
+                    },
+                    "map": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "score": {
+                      "description": "Blue then orange. Null when the file could not be read.",
+                      "type": [
+                        "array",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "title",
+                    "savedAt",
+                    "map",
+                    "score"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "status",
+              "replays"
+            ]
+          },
+          "problem": {
+            "enum": [
+              null,
+              "offline",
+              "missing",
+              "refused",
+              "commands"
+            ],
+            "description": "What prevents it on the other PC: it is not connected, it lacks this plugin or has an old one, its user did not allow it, or it takes no commands from here. `propose` solves the second and the third."
+          }
+        },
+        "required": [
+          "value",
+          "problem"
+        ]
+      }
+    },
+    "answer": {
+      "description": "Remembers what the user said of a replay that `find` was unsure of.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Of the match."
+          },
+          "name": {
+            "type": "string",
+            "description": "Of the replay."
+          },
+          "yes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "yes"
+        ]
+      }
+    },
+    "propose": {
+      "description": "Asks the user of another PC to install or update this plugin there, and to allow this PC to use it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "problem": {
+            "enum": [
+              null,
+              "offline",
+              "missing",
+              "refused",
+              "commands"
+            ],
+            "description": "What prevents it on the other PC: it is not connected, it lacks this plugin or has an old one, its user did not allow it, or it takes no commands from here. `propose` solves the second and the third."
+          }
+        },
+        "required": [
+          "problem"
+        ]
+      }
+    },
+    "open": {
+      "description": "Opens a replay in the game. This leaves the match under way, so nothing is done while the user plays, unless `evenPlaying`.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The PC of the game, as given by BakingCore. This PC by default."
+          },
+          "name": {
+            "type": "string"
+          },
+          "evenPlaying": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "opened": {
+            "type": "boolean"
+          },
+          "playing": {
+            "type": "boolean",
+            "description": "Nothing was done, since the user plays."
+          },
+          "problem": {
+            "enum": [
+              null,
+              "offline",
+              "missing",
+              "refused",
+              "commands"
+            ],
+            "description": "What prevents it on the other PC: it is not connected, it lacks this plugin or has an old one, its user did not allow it, or it takes no commands from here. `propose` solves the second and the third."
+          }
+        },
+        "required": [
+          "opened",
+          "playing",
+          "problem"
+        ]
+      }
+    },
+    "show": {
+      "description": "Shows the Analysis page with a replay, by its `name`, or with an `analysis` that the caller made from what it kept. Without either, the page shows the game.",
+      "input": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The PC of the game, as given by BakingCore. This PC by default."
+          },
+          "name": {
+            "type": "string"
+          },
+          "analysis": {
+            "type": "object",
+            "description": "A match told from its replay, or from what was seen live.",
+            "properties": {
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "map": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "score": {
+                "type": "array",
+                "description": "Blue then orange."
+              },
+              "seconds": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Its length."
+              },
+              "framesPerSecond": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "enum": [
+                        "goal",
+                        "save",
+                        "shot",
+                        "crossbar",
+                        "demolition",
+                        "highlight"
+                      ],
+                      "description": "A shot is told alone only when it was neither a goal nor saved. A highlight is a moment that the game kept without saying why."
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "player": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "other": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Who passed for a goal, who shot for a save, who was demolished."
+                    },
+                    "epic": {
+                      "type": "boolean"
+                    },
+                    "spot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Where the ball met a net, as seen from the field: `x` from the left post (0) to the right one (1), `y` from the ground (0) to the crossbar (1). `net` is the team that defends it. `expected` when the ball was going there but was stopped before.",
+                      "properties": {
+                        "net": {
+                          "enum": [
+                            0,
+                            1
+                          ]
+                        },
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "expected": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "net",
+                        "x",
+                        "y",
+                        "expected"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "seconds",
+                    "player",
+                    "team",
+                    "other",
+                    "epic",
+                    "spot"
+                  ]
+                }
+              },
+              "players": {
+                "type": "array",
+                "description": "With their statistics, those of the end for a replay.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "bot": {
+                      "type": "boolean"
+                    },
+                    "score": {
+                      "type": "integer"
+                    },
+                    "goals": {
+                      "type": "integer"
+                    },
+                    "assists": {
+                      "type": "integer"
+                    },
+                    "saves": {
+                      "type": "integer"
+                    },
+                    "shots": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "team",
+                    "bot",
+                    "score",
+                    "goals",
+                    "assists",
+                    "saves",
+                    "shots"
+                  ]
+                }
+              },
+              "touches": {
+                "type": "array",
+                "description": "Live only. Each is `[x, y, team]`, from 0 to 1 on a field that lies on its side: from the blue net to the orange one, then from top to bottom."
+              },
+              "presence": {
+                "type": "array",
+                "description": "Replays only. How long the ball (no team), a team (no player) or a player stayed in each cell of a field that lies on its side, 40 columns by 27 rows, from 0 to 99.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "player": {
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "cells": {
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "player",
+                    "team",
+                    "cells"
+                  ]
+                }
+              },
+              "complete": {
+                "type": "boolean",
+                "description": "False when only the start of the file could be read, or when the match was joined late."
+              }
+            },
+            "required": [
+              "title",
+              "map",
+              "score",
+              "seconds",
+              "framesPerSecond",
+              "events",
+              "players",
+              "touches",
+              "presence",
+              "complete"
+            ]
+          },
+          "open": {
+            "type": "boolean",
+            "description": "False to only prepare the page."
+          }
+        },
+        "required": []
+      }
+    },
+    "follow": {
+      "description": "The Analysis page goes back to what the game shows."
+    },
+    "go": {
+      "description": "Moves the game in the replay that the page shows, if it is open there.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "seconds"
+        ]
+      }
+    },
+    "pressKey": {
+      "description": "What the Stream Deck plugin calls when one of these keys is pressed.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      }
+    },
+    "listHere": {
+      "description": "Used by this plugin from another PC, as the next two. Call `list` instead.",
+      "remote": true
+    },
+    "readHere": {
+      "description": "See `listHere`. Call `read` instead.",
+      "remote": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "findHere": {
+      "description": "See `listHere`. Call `find` instead.",
+      "remote": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "match": {
+            "type": "object",
+            "description": "What is known of the match.",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Tells it from the others."
+              },
+              "guid": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Given by the game to online matches."
+              },
+              "startedAt": {
+                "type": "integer"
+              },
+              "endedAt": {
+                "type": "integer"
+              },
+              "score": {
+                "type": "object",
+                "properties": {
+                  "blue": {
+                    "type": "integer"
+                  },
+                  "orange": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "blue",
+                  "orange"
+                ]
+              },
+              "finished": {
+                "type": "boolean",
+                "description": "Followed to its end, so the score is the last one."
+              },
+              "players": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "As given by BakingCore."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "team"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "key",
+              "guid",
+              "startedAt",
+              "endedAt",
+              "score",
+              "finished",
+              "players"
+            ]
+          },
+          "answers": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "yes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "no": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "yes",
+              "no"
+            ]
+          }
+        },
+        "required": [
+          "match",
+          "answers"
+        ]
+      }
+    }
+  },
+  "points": {
+    "toolbars": {
+      "description": "A bar at the top of the Analysis page, to control the game for instance. The page shows one at a time, and the user chooses when there are several. The module exports by default a function that receives `{ host, baking, language }` and may give another one, which removes the bar. `host` is an element to fill: its buttons take the look of the page. `baking` has `call` and `watch`, with the rights of the plugin that adds the bar.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+          "description": "Unique in the plugin. The choice of the user refers to it, so it must not change."
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "properties": {
+                "en": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": {
+                "type": "string"
+              },
+              "required": [
+                "en"
+              ]
+            }
+          ]
+        },
+        "module": {
+          "type": "string",
+          "pattern": "\\.m?js$",
+          "description": "The module, relative to the `web` folder of the plugin."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "module"
+      ]
+    }
+  }
+}

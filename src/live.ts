@@ -24,6 +24,7 @@ export class Live {
   #started = false;
   /** Seconds of play that went by, as the clock of the game showed them. */
   #seconds = 0;
+  #overtime = false;
   #tickedAt: number | null = null;
   #events: Happening[] = [];
   #touches: Touch[] = [];
@@ -64,7 +65,10 @@ export class Live {
   }
 
   update({ match }: GameState): void {
-    if (match?.key === this.key) this.#match = match;
+    if (match?.key !== this.key) return;
+    // Joined during overtime.
+    if (!this.#started) this.#overtime = match.clock.overtime;
+    this.#match = match;
   }
 
   /** Says whether there is something new to show. */
@@ -79,7 +83,8 @@ export class Live {
       case "clockChanged":
         this.#started = true;
         // The change to overtime sets the clock back, and no time went by.
-        if (this.#tickedAt === null || at - this.#tickedAt > SECOND / 4) this.#seconds++;
+        if (event.data.overtime === this.#overtime) this.#seconds++;
+        this.#overtime = event.data.overtime;
         this.#tickedAt = at;
         return true;
       case "ballHit": {

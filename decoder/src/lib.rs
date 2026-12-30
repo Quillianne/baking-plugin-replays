@@ -112,6 +112,8 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let playlist_of_match = object("ProjectX.GRI_X:ReplicatedGamePlaylist");
     let balls = starting("Archetypes.Ball.");
     let teams = starting("Archetypes.Teams.Team");
+    // Only written for the teams that do not have the usual name.
+    let team_name = object("TAGame.Team_TA:CustomTeamName");
     let player_name = object("Engine.PlayerReplicationInfo:PlayerName");
     let player_team = object("Engine.PlayerReplicationInfo:Team");
     let car_player = object("Engine.Pawn:PlayerReplicationInfo");
@@ -135,6 +137,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
 
     let mut players = Players::default();
     let mut team_actors: HashMap<i32, i32> = HashMap::new();
+    let mut team_names: [Option<String>; 2] = [None, None];
     let mut team_of: HashMap<i32, i32> = HashMap::new();
     let mut cars: HashMap<i32, i32> = HashMap::new();
     let mut places: HashMap<i32, [f32; 3]> = HashMap::new();
@@ -193,6 +196,12 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
             let (id, object) = (update.actor_id.0, update.object_id.0);
             match &update.attribute {
                 Attribute::String(name) if object == player_name => players.enter(id, name),
+                Attribute::String(name) if object == team_name => {
+                    let number = team_actors.get(&id).and_then(|team| usize::try_from(*team).ok());
+                    if let Some(kept) = number.and_then(|number| team_names.get_mut(number)) {
+                        *kept = Some(name.trim().to_owned()).filter(|name| !name.is_empty());
+                    }
+                }
                 Attribute::ActiveActor(player) if object == car_player && player.active => {
                     cars.insert(id, player.actor.0);
                 }
@@ -401,6 +410,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         story: json!({
             "frames": ball_track.len(),
             "players": known,
+            "teams": team_names,
             "events": events,
             "playlist": playlist,
             "clock": ticks,

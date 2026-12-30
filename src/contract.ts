@@ -118,6 +118,13 @@ export interface Measures {
   expected: number | null;
 }
 
+/** How a team is shown. `null` for the usual name or color, or when nobody knows it. */
+export interface Side {
+  name: string | null;
+  /** Such as `#1873FF`. Only live: a replay does not tell it. */
+  color: string | null;
+}
+
 /** Unknown values are `null`. */
 export interface TeamFigures {
   /** Points of the gauge that were used: 100 is a full tank. */
@@ -267,6 +274,8 @@ export interface Analysis {
   /** The same, put together by attack. Missing from what was kept before. */
   moments?: Moment[];
   players: Result[];
+  /** Blue, then orange. Missing from what was kept before. */
+  sides?: [Side, Side];
   /** Blue, then orange. Missing from what was kept before. */
   teams?: [TeamFigures, TeamFigures] | null;
   /** Only from a whole replay. Missing from what was kept before. */

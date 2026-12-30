@@ -69,7 +69,7 @@ test("tells a match from the whole file", async () => {
   const gone = new Float32Array(FRAMES * 3).fill(NaN, 3000);
   const drive = { boost: 0, seconds: 1, speeds: 1 };
   const decoded: Decoded = {
-    frames: FRAMES, playlist: 11, ball, cars: [everywhere, gone, everywhere],
+    frames: FRAMES, playlist: 11, teams: [null, null], ball, cars: [everywhere, gone, everywhere],
     players: [
       { name: "Brioche", team: 0, ...drive, demolitions: 2, touches: 40 },
       { name: "Éclair", team: 0, ...drive, demolitions: null, touches: null },

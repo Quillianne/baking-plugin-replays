@@ -1,7 +1,7 @@
 /** Tells a match while it takes place, from what the game says. */
 
 import type { GameEvent, GameState, Match, PlayerRef } from "@bakingcore/sdk";
-import type { Analysis, Figures, Happening, Tick, Touch } from "./contract.ts";
+import type { Analysis, Figures, Happening, Side, Tick, Touch } from "./contract.ts";
 import { FIELD } from "./contract.ts";
 import { Counter } from "./figures.ts";
 import { plain } from "./moments.ts";
@@ -18,6 +18,18 @@ const MOST = 5_000;
 interface Action {
   at: number;
   event: Happening;
+}
+
+/** Those of the game, which the page shows with its own words and colors. */
+const USUAL = { names: ["blue", "orange"], colors: ["#1873ff", "#c26418"] };
+
+function side({ teams }: Match, number: number): Side {
+  const team = teams.find((one) => one.number === number);
+  const [name = "", color = ""] = [team?.name.trim(), team?.primaryColor.toLowerCase()];
+  return {
+    name: name === "" || USUAL.names.includes(name.toLowerCase()) ? null : name,
+    color: /^#[0-9a-f]{6}$/.test(color) && !USUAL.colors.includes(color) ? color : null,
+  };
 }
 
 export class Live {
@@ -70,6 +82,7 @@ export class Live {
         shots: stats.shots,
         ...this.#counter.of(shortcut),
       })),
+      sides: [side(match, 0), side(match, 1)],
       teams: this.#counter.teams,
       touches: [...this.#touches],
       presence: [],

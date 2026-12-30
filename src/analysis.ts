@@ -8,6 +8,7 @@ import {
   type Happening,
   type Presence,
   type Result,
+  type Side,
   type Spot,
   type TeamFigures,
   type Tick,
@@ -60,6 +61,7 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
         speed: known ? tenth(drive.speeds / drive.seconds) : null,
       };
     }),
+    ...(decoded && { sides: [side(decoded.teams[0]), side(decoded.teams[1])] }),
     teams: decoded && teams(decoded),
     control: decoded && control(decoded, framesPerSecond),
     touches: [],
@@ -67,6 +69,8 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
     complete: decoded !== null,
   };
 }
+
+const side = (name: string | null): Side => ({ name, color: null });
 
 function teams({ players, ...decoded }: Decoded): [TeamFigures, TeamFigures] {
   const possession = shares(decoded.possession);

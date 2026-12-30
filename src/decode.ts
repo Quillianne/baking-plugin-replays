@@ -18,6 +18,8 @@ export interface DecodedPlayer {
 export interface Decoded {
   frames: number;
   players: DecodedPlayer[];
+  /** The name of each team, blue then orange. `null` for the usual one. */
+  teams: [string | null, string | null];
   events: { frame: number; kind: string; player: number | null; other?: number }[];
   /** As numbered by the game. */
   playlist: number | null;

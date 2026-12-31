@@ -43,7 +43,7 @@ test("follows the match, and reads the replays that the game saved", options, as
   let url: string | undefined;
   for await (const text of app.stdout.iterator({ destroyOnReturn: false })) {
     output += text;
-    url = /Panel "Replays": (\S+)/.exec(output)?.[1];
+    url = /Panel "Analysis": (\S+)/.exec(output)?.[1];
     if (url) break;
   }
   assert.ok(url, output);

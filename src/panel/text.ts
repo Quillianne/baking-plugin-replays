@@ -19,7 +19,7 @@ function listed(word: string, events: Happening[], counts: Counts): string {
 }
 
 const en = {
-  title: "Replays",
+  title: "Analysis",
   blue: "Blue",
   orange: "Orange",
   follow: "Back to the game",
@@ -250,7 +250,7 @@ const en = {
 const of = (name: string) => (/^[aeiouyàâéèêëîïôöûü]/i.test(name) ? `d’${name}` : `de ${name}`);
 
 const fr: typeof en = {
-  title: "Replays",
+  title: "Analyse",
   blue: "Bleus",
   orange: "Oranges",
   follow: "Revenir au jeu",

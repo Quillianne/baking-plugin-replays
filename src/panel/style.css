@@ -867,8 +867,22 @@ figure {
   gap: 8px;
 }
 
+/* Its side tells whose goal it is, except to those who do not see it. */
 figcaption {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
   font-weight: 600;
+}
+
+/* No list of players is above it then. */
+.only-nets figcaption {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
 }
 
 .net {

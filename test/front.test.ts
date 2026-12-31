@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIELD, PATH, type Presence } from "../src/contract.ts";
-import { arrival, carOf, chance, ground, groundAt, held, type Car, type Front, type Model } from "../src/front.ts";
+import { arrival, carOf, chance, ground, groundAt, held, wayOf, type Car, type Front, type Model } from "../src/front.ts";
 
 /** Both from 0 to 1, and still unless told. */
 const car = (x: number, y: number, speed: Car["speed"] = [0, 0]): Car => ({ x: x * FIELD.length, y: y * FIELD.width, speed });
@@ -63,6 +63,22 @@ for (const model of MODELS) {
   });
 }
 
+test("gives the place where the ball lands to the team that can be there", () => {
+  // Orange is just below the ball, which flies over it to blue.
+  const cars = [[car(0.75, 0.5)], [car(0.5, 0.5)]] as const;
+  const at = (ball: Car) => {
+    const { columns, rows, values } = ground([...cars[0]], [...cars[1]], ball, "full")?.sure ?? { columns: 0, rows: 0, values: [] };
+    return values[Math.floor(rows / 2) * columns + Math.floor(columns * 0.53)] ?? NaN;
+  };
+  assert.ok(at({ ...car(0.5, 0.5), height: 92, climb: 0 }) < -0.5);
+  const over = at({ ...car(0.35, 0.5, [2_000, 0]), height: 1_500, climb: 500 });
+  assert.ok(over > at({ ...car(0.5, 0.5), height: 92, climb: 0 }), `${over}`);
+  // It is known a little before it gets there, and stays on the field.
+  const way = wayOf({ ...car(0.35, 0.5, [2_000, 0]), height: 1_500, climb: 500 });
+  assert.ok((way[20]?.x ?? 0) > 6_000 && way.every(({ up }) => up > 90));
+  assert.deepEqual(wayOf(car(0.5, 0.5)), [{ x: 6_000, y: 4_096, up: 0 }]);
+});
+
 test("finds the cars and their speed in the paths", () => {
   const cell = (column: number, row: number) => row * PATH.columns + column;
   const one = (player: string, team: number | null, path: number[]): Presence => ({ player, team, cells: [], path });
@@ -73,6 +89,11 @@ test("finds the cars and their speed in the paths", () => {
   assert.deepEqual(carOf(moving, 4)?.speed, [0, 0]);
   // What the replay says comes first.
   assert.deepEqual(carOf({ ...moving, speeds: [0, 0, 0, 0, 12, -5] }, 2)?.speed, [1_200, -500]);
+  // How high it is and its boost too, when they are known.
+  const known = { ...moving, speeds: [0, 0, 0, 0, 12, -5], heights: [0, 0, 25], climbs: [0, 0, -3], boosts: [0, 0, 50] };
+  const { height, climb, boost } = carOf(known, 2) ?? {};
+  assert.deepEqual([height, climb, boost], [250, -300, 1.5]);
+  assert.equal(carOf({ ...known, boosts: [0, 0, -1] }, 2)?.boost, undefined);
   const all = [one("", null, [cell(80, 54)]), { player: "", team: 0, cells: [] }, moving, one("b", 1, Array(5).fill(cell(135, 54)))];
   const lineAt = (step: number) => groundAt(all, step, "light")?.line ?? null;
   assert.ok(on(0.5, lineAt(2)) < 0.6);

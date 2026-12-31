@@ -1,8 +1,9 @@
 /**
  * Where the ball goes when nobody touches it.
  *
- * How it bounces is that of https://www.smish.dev/rocket_league/ball_simulation_1, and its
- * numbers those of https://github.com/ZealanL/RocketSim.
+ * How it flies and bounces is that of https://www.smish.dev/rocket_league/ball_simulation_1,
+ * and the shape of the field that of https://github.com/ZealanL/RocketSim. Its spin when
+ * it starts is left out: with it, the model of the field was not better on real replays.
  */
 
 import { FIELD, GOAL } from "./contract.ts";

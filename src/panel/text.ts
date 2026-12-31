@@ -453,7 +453,7 @@ const fr: typeof en = {
     const what = epic ? "Sauvetage miraculeux" : fr.kinds[kind];
     const by = player ? `${what} ${of(player)}` : what;
     if (!other) return by;
-    const more = { goal: `, passe ${of(other)}`, save: ` sur un tir ${of(other)}` };
+    const more = { goal: `, passe décisive ${of(other)}`, save: ` sur un tir ${of(other)}` };
     if (kind === "demolition") return player ? `${player} a démoli ${other}` : `${other} a été démoli`;
     return by + (more[kind as "goal" | "save"] ?? "");
   },

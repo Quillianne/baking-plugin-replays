@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.13",
+  "version": "1.14",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {

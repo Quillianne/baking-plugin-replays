@@ -40,7 +40,7 @@ The game only keeps the replays that the player saves. An option gets the others
 | | Live | Replay |
 | --- | --- | --- |
 | Map | Where the ball was touched | Where the ball, each team and each player were: all along, up to the cursor, or during the last 30 seconds. Or which team holds the field at the cursor |
-| Field possession | No | An estimate. Around the players, each place shows how likely each team is to get a ball played there, by the place and the speed of its cars and of the ball (the pitch control of William Spearman, from football). Far from them, it goes to the team that defends that side. Boost and height do not count, and a demolished player does not either until they come back. A lighter model, in the settings, only looks at who can be there first |
+| Field possession | No | An estimate. Around the players, each place shows how likely each team is to get a ball played there, by the place and the speed of its cars and of the ball (the pitch control of William Spearman, from football: see [Models and sources](docs/models.md)). Far from them, it goes to the team that defends that side. Boost and height do not count, and a demolished player does not either until they come back. A lighter model, in the settings, only looks at who can be there first |
 | Names and colors of the teams | Those that the game gives | The names when they are not the usual ones, always in blue and orange |
 | Goals | Where the ball went in, sometimes only once the replay of the goal ends, since the game first sends the place of the goal before | Where the ball went in |
 | Saves | Where the ball was touched | Where the ball was going in, worked out from its speed |
@@ -49,6 +49,9 @@ The game only keeps the replays that the player saves. An option gets the others
 | Players | Score, goals, assists, saves and shots | Boost, moves, place, duels and passes too |
 | Expected goals | No | In 2 against 2 only, as an estimate |
 | Move in time | The game does not allow it | A click also moves the game |
+
+[Models and sources](docs/models.md) tells where each figure comes from, the projects that
+this plugin relies on, and how good the model of the field is on real matches.
 
 The figures of the players take a second or two the first time a replay opens. They are
 then kept, for the last 1000 replays.

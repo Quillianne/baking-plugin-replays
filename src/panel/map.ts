@@ -67,11 +67,10 @@ export function drawHeat(
   pen?.putImageData(image, 0, 0);
 }
 
-/** How much of the color of a team its ground takes: the same everywhere, or the most. */
-const FLAT = 0.38;
+/** How much of the color of a team its ground takes at most. */
 const SUREST = 0.62;
 /** In cells. Only for the eye: the edges around the way of the ball are sharp, and look like stairs. */
-const SOFT = 1.2;
+const SOFT = 0.7;
 
 /** One small picture for each team, which fades where nobody is sure to come first. */
 export function drawSure(sure: Sure): HTMLCanvasElement[] {
@@ -89,7 +88,7 @@ export function drawSure(sure: Sure): HTMLCanvasElement[] {
   });
 }
 
-/** The ground that each team holds, with the front between them. Without pictures, in flat colors. */
+/** The ground that each team holds, with the front between them. */
 export function drawFront(canvas: HTMLCanvasElement, line: Front | null, pictures: HTMLCanvasElement[] | null): void {
   const pen = canvas.getContext("2d");
   if (!pen) return;
@@ -100,25 +99,28 @@ export function drawFront(canvas: HTMLCanvasElement, line: Front | null, picture
     const y = Math.min(Math.max((at - 0.5) / line.length, 0), 1);
     return [x * width, y * height] as const;
   });
-  for (const [team, [name, end]] of ([["--blue", 0], ["--orange", width]] as const).entries()) {
+  /** Round, rather than with a corner in each row. */
+  const follow = () => {
+    for (const [at, [x, y]] of points.entries()) {
+      const [nextX, nextY] = points[at + 1] ?? [x, y];
+      if (at === 0) pen.lineTo(x, y);
+      else pen.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+    }
+  };
+  for (const [team, end] of [0, width].entries()) {
     pen.save();
     pen.beginPath();
     pen.moveTo(end, 0);
-    for (const [x, y] of points) pen.lineTo(x, y);
+    follow();
     pen.lineTo(end, height);
+    pen.clip();
+    pen.imageSmoothingQuality = "high";
     const picture = pictures?.[team];
-    if (picture) {
-      pen.clip();
-      pen.imageSmoothingQuality = "high";
-      pen.drawImage(picture, 0, 0, width, height);
-    } else {
-      pen.fillStyle = `rgb(${shades(name, 1, FLAT)[0]?.join(" ")})`;
-      pen.fill();
-    }
+    if (picture) pen.drawImage(picture, 0, 0, width, height);
     pen.restore();
   }
   pen.beginPath();
-  for (const [x, y] of points) pen.lineTo(x, y);
+  follow();
   pen.strokeStyle = `rgb(${colorOf("--text").join(" ")})`;
   pen.lineWidth = 5;
   pen.stroke();

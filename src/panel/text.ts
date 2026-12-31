@@ -434,7 +434,7 @@ const fr: typeof en = {
   kinds: {
     goal: "But",
     save: "Arrêt",
-    shot: "Tir",
+    shot: "Tir cadré",
     crossbar: "Barre",
     demolition: "Démolition",
     highlight: "Temps fort",
@@ -467,7 +467,7 @@ const fr: typeof en = {
   counts: {
     goal: ["un but", "buts"],
     save: ["un arrêt", "arrêts"],
-    shot: ["un tir", "tirs"],
+    shot: ["un tir cadré", "tirs cadrés"],
     crossbar: ["une barre", "barres"],
     demolition: ["une démolition", "démolitions"],
     highlight: ["un temps fort", "temps forts"],

@@ -1,8 +1,9 @@
-/** The part of the settings about the download, with its texts. */
+/** The part of the pages about the download, with its texts: its settings, and a button for the replay shown. */
 
 import type { Baking } from "@bakingcore/sdk";
-import { CONTRACT, THIS_PC, type DownloadProblem, type DownloadState, type Inputs, type Shown } from "../contract.ts";
+import { CONTRACT, THIS_PC, type DownloadProblem, type DownloadState, type Shown } from "../contract.ts";
 import { SIGN_IN } from "../download/page.ts";
+import type { Call } from "./call.ts";
 import { create, find, option, update } from "./page.ts";
 import { language } from "./text.ts";
 
@@ -93,13 +94,8 @@ const fr: typeof en = {
 };
 const text = language === "fr" ? fr : en;
 
-/** Gives what to call when the page shows something else. */
-export function followDownload(
-  baking: Baking,
-  call: <Name extends keyof Inputs>(name: Name, input: Inputs[Name]) => Promise<unknown>,
-): (shown: Shown) => void {
+export function showDownloadSettings(baking: Baking, call: Call): void {
   const section = find("download");
-  const notice = find("download-notice");
 
   const button = (content: string, action: () => void, kind = "") => {
     const element = create("button", kind, content);
@@ -202,8 +198,6 @@ export function followDownload(
 
   baking.watch<DownloadState>(`${CONTRACT}/download`, (state) => {
     section.hidden = false;
-    notice.hidden = !state.almostFull;
-    notice.textContent = text.almostFull;
     update(section, state, () => [
       create("h2", "", text.title),
       toggle(state.enabled),
@@ -217,6 +211,15 @@ export function followDownload(
           ]
         : []),
     ]);
+  });
+}
+
+/** Gives what to call when the page shows something else. */
+export function followDownload(baking: Baking, call: Call): (shown: Shown) => void {
+  const notice = find("download-notice");
+  baking.watch<DownloadState>(`${CONTRACT}/download`, ({ almostFull }) => {
+    notice.hidden = !almostFull;
+    notice.textContent = text.almostFull;
   });
 
   const keep = find<HTMLButtonElement>("keep");

@@ -1,8 +1,8 @@
 {
   "id": "baking.replays",
   "name": "Replays",
-  "version": "1.21.0",
-  "api": 2,
+  "version": "1.22.0",
+  "api": 3,
   "description": "Finds the replay of each match, and shows how it was played.",
   "author": "Quillianne",
   "license": "GPL-3.0-or-later",
@@ -15,7 +15,8 @@
   "files": ["dist/decoder.wasm", "dist/measurer.js"],
   "web": "dist/web",
   "pages": {
-    "analysis": { "kind": "panel", "title": { "en": "Analysis", "fr": "Analyse" }, "file": "index.html" }
+    "analysis": { "kind": "panel", "title": { "en": "Analysis", "fr": "Analyse" }, "file": "index.html" },
+    "settings": { "kind": "settings", "title": { "en": "Analysis", "fr": "Analyse" }, "file": "settings.html" }
   },
   "uses": { "baking.accounts": { "version": "1.0", "optional": true } },
   "provides": ["contracts/replays.json"],

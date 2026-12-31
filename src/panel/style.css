@@ -1148,6 +1148,16 @@ dialog[open] {
   gap: 12px;
 }
 
+/* The page of settings */
+
+.settings main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 900px;
+}
+
+#camera,
 #download,
 #upload {
   display: flex;

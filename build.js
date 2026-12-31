@@ -23,7 +23,7 @@ const logic = {
   target: "node22",
 };
 const panel = {
-  entryPoints: { panel: "src/panel/panel.ts", style: "src/panel/style.css" },
+  entryPoints: { panel: "src/panel/panel.ts", settings: "src/panel/settings.ts", style: "src/panel/style.css" },
   outdir: "dist/web",
   bundle: true,
   format: "esm",

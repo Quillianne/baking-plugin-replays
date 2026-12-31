@@ -5,16 +5,17 @@ import {
   type Analysis,
   type Answer,
   type Happening,
-  type Inputs,
   type ReplayInfo,
   type Settings,
   type Shown,
 } from "../contract.ts";
 import { clockAt } from "../clock.ts";
 import { LEAD } from "../lead.ts";
+import { openPage } from "../newer.ts";
 import { EVENT_KINDS, PLAY_KINDS, highlights, isPlay, items, type Item, type ItemKind } from "./items.ts";
 import { prepareField } from "./field.ts";
 import { WHOLE, colorOf, drawHeat } from "./map.ts";
+import { caller, showProblem } from "./call.ts";
 import { create, find, option, teamColor, update } from "./page.ts";
 import { prepareMe } from "./me.ts";
 import { THEMES, playersOf, showCard, showTable, themesOf, type Sorting, type Theme } from "./players.ts";
@@ -25,8 +26,6 @@ import { prepareProgress } from "./progress.ts";
 import { followUpload } from "./upload.ts";
 import { language, notice, text, translatePage } from "./text.ts";
 import { showToolbar } from "./toolbar.ts";
-
-const PROBLEM_MS = 6_000;
 
 translatePage();
 const baking = await connect();
@@ -48,24 +47,7 @@ const hidden = new Set<ItemKind>(
 let only = "";
 let sources: SourceInfo[] = [];
 
-async function call<Name extends keyof Inputs, Output = unknown>(
-  name: Name,
-  input: Inputs[Name],
-): Promise<Output | undefined> {
-  try {
-    return await baking.call<Output>(`${CONTRACT}/${name}`, input, { timeoutMs: 40_000 });
-  } catch (error) {
-    showProblem(text.failed(error instanceof Error ? error.message : String(error)));
-    return undefined;
-  }
-}
-
-let problemTimer = 0;
-function showProblem(problem: string): void {
-  find("problem").textContent = problem;
-  clearTimeout(problemTimer);
-  problemTimer = window.setTimeout(() => (find("problem").textContent = ""), PROBLEM_MS);
-}
+const call = caller(baking);
 
 // The moments
 
@@ -486,7 +468,8 @@ function show(next: Shown): void {
   const pc = next.pc && kind !== "nothing" ? next.pc : "";
   const title = analysis?.title ?? name;
   find("subtitle").textContent = [title, state[kind], pc].filter(Boolean).join(" · ");
-  find("follow").hidden = !next.chosen;
+  find("follow").hidden = next.elsewhere === null;
+  if (next.elsewhere) find("follow").textContent = text.follow[next.elsewhere];
   find("column").hidden = !analysis || said !== null;
   if (!analysis) return;
 
@@ -659,22 +642,13 @@ find("choose").onclick = () => {
   void listReplays();
 };
 
-// The settings
+// The settings, which the app has among its own
 
-const cameraDialog = find<HTMLDialogElement>("camera");
-const startOnMe = find<HTMLInputElement>("start-on-me");
-const viewOfMoment = find<HTMLInputElement>("view-of-moment");
-find("settings").onclick = () => cameraDialog.showModal();
-find("camera-close").onclick = () => cameraDialog.close();
-startOnMe.onchange = () => void call("configure", { startOnMe: startOnMe.checked });
-viewOfMoment.onchange = () => void call("configure", { viewOfMoment: viewOfMoment.checked });
+find("settings").onclick = () => void openPage(baking, "settings");
 find("moves").onclick = ({ currentTarget }) =>
   void call("configure", { showMoves: (currentTarget as HTMLElement).getAttribute("aria-pressed") !== "true" });
-baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings) => {
-  startOnMe.checked = settings.startOnMe;
-  viewOfMoment.checked = settings.viewOfMoment;
+baking.watch<Settings>(`${CONTRACT}/settings`, (settings) => {
   field.showMoves(settings.showMoves);
-  find("start-on-me-note").textContent = settings.knowsMe ? text.startOnMeNote : text.unknownMe;
 });
 
 const me = prepareMe(baking, call);

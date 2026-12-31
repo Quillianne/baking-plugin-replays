@@ -19,7 +19,7 @@ const OPENING = 90_000;
 /** The accounts of the user, the last one first. */
 const REMEMBERED = 5;
 
-export const DEFAULT_SETTINGS: Settings = { startOnMe: true, viewOfMoment: false, lightField: false };
+export const DEFAULT_SETTINGS: Settings = { startOnMe: true, viewOfMoment: false, lightField: false, showMoves: false };
 
 export interface Me {
   id: string;

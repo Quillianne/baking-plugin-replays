@@ -816,6 +816,10 @@
           "type": "boolean",
           "description": "The page works out who holds the field in a lighter way."
         },
+        "showMoves": {
+          "type": "boolean",
+          "description": "The field shows where the ball goes in two seconds if nobody touches it, and how fast the players go. Missing before 1.15."
+        },
         "knowsMe": {
           "type": "boolean",
           "description": "An account of the user is known, so this plugin can find them."
@@ -4052,6 +4056,10 @@
           "lightField": {
             "type": "boolean",
             "description": "The page works out who holds the field in a lighter way."
+          },
+          "showMoves": {
+            "type": "boolean",
+            "description": "The field shows where the ball goes in two seconds if nobody touches it, and how fast the players go. Missing before 1.15."
           }
         }
       }

@@ -23,6 +23,7 @@ const measured: Measured = {
     { kind: "kickoff", frame: 60, player: "Bagel", team: null },
   ],
   expected: null,
+  fieldHeld: [0.55, 0.45],
 };
 const player = (name: string, team: number) =>
   ({ name, team, bot: false, score: 0, goals: 0, assists: 0, saves: 0, shots: 0, boost: 1, speed: 2 });
@@ -35,7 +36,7 @@ const analysis: Analysis = {
 };
 
 test("adds the measures to what the decoder said", () => {
-  const { events, plays, players, teams, expected } = withMeasures(analysis, measured);
+  const { events, plays, players, teams, expected, fieldHeld } = withMeasures(analysis, measured);
   assert.deepEqual(events[0]?.tags, ["counterAttack"]);
   assert.deepEqual(plays?.map(({ id, kind, seconds, other }) => [id, kind, seconds, other]), [
     [1, "kickoff", 2, null],
@@ -44,6 +45,7 @@ test("adds the measures to what the decoder said", () => {
   assert.deepEqual([players[0]?.boost, players[0]?.speed, players[0]?.measures?.duelsWon], [900, 60, 3]);
   // Without a model for this match, zero would be a lie.
   assert.deepEqual([players[0]?.measures?.expected, expected], [null, null]);
+  assert.deepEqual(fieldHeld, [0.55, 0.45]);
   // Nothing is known of this one: what the decoder said stays.
   assert.deepEqual([players[1]?.boost, players[1]?.measures], [1, null]);
   assert.deepEqual([teams?.[0].boost, teams?.[0].speed, teams?.[0].possession], [1_000, 45, 0.6]);

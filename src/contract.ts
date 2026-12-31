@@ -306,6 +306,11 @@ export interface Analysis {
    */
   expected?: [number, number] | null;
   /**
+   * The part of the field that each team held on average while the ball was in play, blue
+   * then orange, from 0 to 1. Missing while `measuring`, and from what was kept before.
+   */
+  fieldHeld?: [number, number] | null;
+  /**
    * The boost, the speed and the `measures` are still being worked out: `read` again
    * without `quick`.
    */

@@ -12,10 +12,12 @@ export interface Measured {
   goals: { frame: number; tags: Tag[] }[];
   plays: (Omit<Play, "id" | "seconds" | "other"> & { frame: number; other?: string | null })[];
   expected: [number, number] | null;
+  /** Not from the decoder: the thread adds it. */
+  fieldHeld: [number, number] | null;
 }
 
-/** Changes with what the decoder says, so that nothing old is taken for new. */
-const VERSION = 1;
+/** Changes with what the decoder says and with the model of the field, so that nothing old is taken for new. */
+const VERSION = 2;
 /** Each takes a few kilobytes. */
 const KEPT = 1_000;
 /** In seconds, between both ways to date the same goal. */
@@ -115,7 +117,7 @@ export function waiting(analysis: Analysis): Analysis {
 
 export function withMeasures(
   analysis: Analysis,
-  { players, goals, plays, expected }: Measured,
+  { players, goals, plays, expected, fieldHeld }: Measured,
 ): Analysis {
   const at = (frame: number) => Math.round((frame / (analysis.framesPerSecond || 30)) * 100) / 100;
   const after = Math.max(-1, ...analysis.events.map(({ id }) => id)) + 1;
@@ -141,6 +143,7 @@ export function withMeasures(
         other,
       })),
     expected,
+    fieldHeld,
     players: analysis.players.map((player) => {
       const found = players.find(({ name, team }) => name === player.name && team === player.team);
       if (!found) return { ...player, measures: null };

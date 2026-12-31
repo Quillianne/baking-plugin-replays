@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.17",
+  "version": "1.18",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -31,6 +31,10 @@
         "chosen": {
           "type": "boolean",
           "description": "By the user, rather than what the game shows."
+        },
+        "elsewhere": {
+          "enum": [null, "live", "replay"],
+          "description": "What the game shows meanwhile, when the user chose something else: a match under way, or a replay. `follow` goes back to it."
         },
         "inGame": {
           "type": "boolean",

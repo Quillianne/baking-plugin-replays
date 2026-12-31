@@ -486,7 +486,8 @@ function show(next: Shown): void {
   const pc = next.pc && kind !== "nothing" ? next.pc : "";
   const title = analysis?.title ?? name;
   find("subtitle").textContent = [title, state[kind], pc].filter(Boolean).join(" · ");
-  find("follow").hidden = !next.chosen;
+  find("follow").hidden = next.elsewhere === null;
+  if (next.elsewhere) find("follow").textContent = text.follow[next.elsewhere];
   find("column").hidden = !analysis || said !== null;
   if (!analysis) return;
 

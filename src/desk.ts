@@ -83,6 +83,7 @@ export class Desk {
       source,
       pc: this.#sources.find(({ id }) => id === source)?.name ?? "",
       chosen: this.#choice !== null,
+      elsewhere: this.#elsewhere(),
       asked: this.#asked.has(source),
       inGame: this.#isOpen(source, name),
       name,
@@ -274,6 +275,19 @@ export class Desk {
     return position.frame === null
       ? position.seconds
       : position.frame / (framesPerSecond ?? DEFAULT_FPS);
+  }
+
+  #elsewhere(): Shown["elsewhere"] {
+    if (!this.#choice) return null;
+    const source = this.#active();
+    const game = this.#games.get(source);
+    if (!game) return null;
+    if (game.replay !== null) {
+      const wanted = this.#wanted();
+      const isHere = wanted.source === source && this.#isOpen(source, wanted.name);
+      return this.#isOpen(source, game.replay) && !isHere ? "replay" : null;
+    }
+    return game.live && game.state?.match?.key === game.live.key ? "live" : null;
   }
 
   #active(): string {

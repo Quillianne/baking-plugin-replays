@@ -171,10 +171,21 @@ test("shows the match, then the replay that the user opens, then their choice", 
   one.choose({ source: "pc-1", name: "DEF" });
   await settle();
   assert.deepEqual([one.shown.name, one.shown.pc, one.shown.chosen, one.shown.inGame], ["DEF", "Salon", true, false]);
+  assert.equal(one.shown.elsewhere, "replay");
+  one.choose({ source: "local", name: "ABC" });
+  assert.equal(one.shown.elsewhere, null);
   one.choose(null);
   one.update(state(match({ key: "M2" })), "local");
   assert.equal(one.shown.kind, "live");
-  assert.deepEqual(read, ["local/ABC", "pc-1/DEF", "local/ABC"]);
+  assert.equal(one.shown.elsewhere, null);
+
+  // Only a match under way is worth going back to.
+  one.choose({ source: "pc-1", name: "DEF" });
+  await settle();
+  assert.equal(one.shown.elsewhere, "live");
+  one.update(state(null), "local");
+  assert.equal(one.shown.elsewhere, null);
+  assert.deepEqual(read, ["local/ABC", "pc-1/DEF", "local/ABC", "pc-1/DEF"]);
 });
 
 test("a replay that does not come back is no longer open in the game", async (context) => {

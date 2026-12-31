@@ -465,6 +465,8 @@ export interface Shown {
   name: string | null;
   /** Chosen by the user, rather than what the game shows. */
   chosen: boolean;
+  /** What the game shows meanwhile, which `follow` goes back to. */
+  elsewhere: "live" | "replay" | null;
   /** This replay is open in the game, which `go` moves. */
   inGame: boolean;
   problem: Problem | "unreadable" | null;

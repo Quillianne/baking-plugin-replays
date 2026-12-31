@@ -812,10 +812,6 @@
           "type": "boolean",
           "description": "Going to a moment also goes to the view of the player who made it."
         },
-        "lightField": {
-          "type": "boolean",
-          "description": "The page works out who holds the field in a lighter way."
-        },
         "showMoves": {
           "type": "boolean",
           "description": "The field shows where the ball goes in two seconds if nobody touches it, and how fast the players go. Missing before 1.15."
@@ -4052,10 +4048,6 @@
           "viewOfMoment": {
             "type": "boolean",
             "description": "Going to a moment also goes to the view of the player who made it."
-          },
-          "lightField": {
-            "type": "boolean",
-            "description": "The page works out who holds the field in a lighter way."
           },
           "showMoves": {
             "type": "boolean",

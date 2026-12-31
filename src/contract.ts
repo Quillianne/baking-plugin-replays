@@ -171,8 +171,6 @@ export interface Settings {
   startOnMe: boolean;
   /** Going to a moment also goes to the view of the player who made it. */
   viewOfMoment: boolean;
-  /** The page works out who holds the field in a lighter way. */
-  lightField: boolean;
   /** The field shows where the ball goes in two seconds, and how fast the players go. */
   showMoves: boolean;
 }

@@ -1,7 +1,7 @@
 /** The field from above: who holds it, or where someone or the ball was. */
 
 import { FIELD, PATH, type Analysis, type Presence } from "../contract.ts";
-import { FOLLOW, carOf, groundAt, held, wayOf, type Car, type Front, type Ground, type Model } from "../front.ts";
+import { FOLLOW, carOf, groundAt, held, wayOf, type Car, type Front, type Ground } from "../front.ts";
 import { WHOLE, colorOf, drawFront, drawHeat, drawSure, type Period } from "./map.ts";
 import { create, find, teamColor, update } from "./page.ts";
 import { nameOf } from "./sides.ts";
@@ -44,7 +44,6 @@ export function prepareField({ position, isHeld }: Cursor) {
   let presence: Presence[] | null = null;
   let presenceKey = "";
   let requested = false;
-  let model: Model = "full";
   /** Whether the way of the ball and the speed of the players show. */
   let moves = false;
   /** Where the front is drawn, and the step of the one that it goes to. */
@@ -55,7 +54,7 @@ export function prepareField({ position, isHeld }: Cursor) {
   /** Goes to a front, at once unless it only follows the match. */
   function moveTo(ground: Ground | null, step: number, follows: boolean): void {
     const line = ground?.line ?? null;
-    const pictures = ground?.sure ? drawSure(ground.sure) : null;
+    const pictures = ground ? drawSure(ground.sure) : null;
     follows &&= last !== null && Math.abs(step - last) <= FOLLOWS && !isCalm.matches;
     last = step;
     cancelAnimationFrame(moving);
@@ -150,7 +149,7 @@ export function prepareField({ position, isHeld }: Cursor) {
     const knowsPaths = all.some(({ team, path }) => team !== null && path);
     const now = current(all, knowsPaths);
     showChoices(all, knowsPaths, now);
-    find("map-note").textContent = live ? text.mapLiveNote : now === FRONT ? text.frontNotes[model] : text.heatNote;
+    find("map-note").textContent = live ? text.mapLiveNote : now === FRONT ? text.frontNote : text.heatNote;
     find("heat").hidden = live;
     find("periods").hidden = now === FRONT || !knowsPaths;
     find("shares").hidden = now !== FRONT;
@@ -167,12 +166,12 @@ export function prepareField({ position, isHeld }: Cursor) {
     }
     const quick = isHeld() && when !== "match";
     const colors = ["--ground", "--blue", "--orange"].map(colorOf);
-    const drawing = [now, ...(now === FRONT ? [model, step] : [...period, quick]), ...colors, presenceKey].join(" ");
+    const drawing = [now, ...(now === FRONT ? [step] : [...period, quick]), ...colors, presenceKey].join(" ");
     const of = all.find((one) => keyOf(one) === now);
     if (!live && drawing !== drawn) {
       if (now === FRONT) {
-        const ground = groundAt(all, step, model);
-        moveTo(ground, step, drawn.startsWith(`${FRONT} ${model} `) && drawn.endsWith(presenceKey));
+        const ground = groundAt(all, step);
+        moveTo(ground, step, drawn.startsWith(`${FRONT} `) && drawn.endsWith(presenceKey));
         showShares(ground && held(ground.line));
       } else if (of) {
         cancelAnimationFrame(moving);
@@ -194,10 +193,6 @@ export function prepareField({ position, isHeld }: Cursor) {
       analysis = next;
       // Only its start could be read.
       find("map-card").hidden = fromReplay && next.presence.length === 0 && next.touches.length === 0;
-      draw();
-    },
-    use(next: Model): void {
-      model = next;
       draw();
     },
     showMoves(next: boolean): void {

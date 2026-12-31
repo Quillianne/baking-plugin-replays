@@ -5,7 +5,7 @@ replay of each match of Rocket League, and shows how it was played.
 
 ![The summary of an invented match: its timeline, the teams compared and the key moments](docs/summary.png)
 
-- **Replays page**, for a replay, or live with less detail. The timeline stays at the
+- **Analysis page**, for a replay, or live with less detail. The timeline stays at the
   top, with four parts below:
   - **Summary**: the teams compared, with the part of the field that each one held, and the key moments with the score.
   - **Players**: score, boost, moves and place of each one, in tables that sort. A
@@ -124,7 +124,7 @@ one of them: mode, players and goals. The data `playedRevision` changes when the
 a new one. What to do with them, such as leaving out those that are already known, is for
 your plugin to decide. Read the matches one at a time, and not while the user plays.
 
-To put a bar at the top of the Replays page, add an entry to
+To put a bar at the top of the Analysis page, add an entry to
 `baking.replays@1/toolbars`, with a module like this one:
 
 ```js

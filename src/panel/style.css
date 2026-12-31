@@ -501,6 +501,23 @@ label:not(.setting, .row) {
 
 /* Timeline */
 
+#play {
+  width: 34px;
+  padding: 0;
+}
+
+#play::before {
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  clip-path: polygon(8% 0, 100% 50%, 8% 100%);
+  content: "";
+}
+
+#play.on::before {
+  clip-path: polygon(8% 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 92% 0, 92% 100%, 8% 100%);
+}
+
 #moment-time {
   font: 400 20px/1.3 var(--title);
 }
@@ -602,12 +619,78 @@ label:not(.setting, .row) {
   );
 }
 
-/* The players of each team, on the side of their goal. */
+/* The players of each team and who scored against them, on the side of their goal. */
 .stage {
+  --beside: clamp(120px, 19cqw, 280px);
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) 132px;
+  grid-template: "side-0 field side-1" 1fr "end-0 field end-1" 1fr / minmax(var(--beside), 280px) auto minmax(
+      var(--beside),
+      280px
+    );
   gap: 14px;
-  align-items: center;
+  justify-content: center;
+}
+
+.stage .field {
+  grid-area: field;
+  align-self: center;
+  width: min(100cqw - 2 * var(--beside) - 28px, 100cqh * 120 / 82);
+}
+
+#side-0 {
+  grid-area: side-0;
+}
+
+#side-1 {
+  grid-area: side-1;
+}
+
+.end-0 {
+  grid-area: end-0;
+}
+
+.end-1 {
+  grid-area: end-1;
+  text-align: right;
+}
+
+.side {
+  align-self: end;
+}
+
+/* Where the ball went still matters when nobody knows the rest. */
+.only-nets :is(#views, .stage > .field, .side, .under > :not(#nets-note)),
+.no-nets :is(figure, #nets-note) {
+  display: none;
+}
+
+/* All of it in sight, as large as the window lets it. */
+@media (min-width: 861px) {
+  main:has(#part-field:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding-bottom: 10px;
+  }
+
+  #content:not([hidden]):has(#part-field:not([hidden])),
+  #part-field:not([hidden]),
+  #map-card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .room {
+    flex: 1;
+    container-type: size;
+    min-height: 260px;
+  }
+
+  .stage {
+    height: 100%;
+  }
 }
 
 #views,
@@ -656,19 +739,25 @@ label:not(.setting, .row) {
   box-shadow: inset 0 0 0 3px var(--text);
 }
 
-/* As high for the periods and for the shares, so that nothing moves. */
 .under {
   display: grid;
-  gap: 10px;
+  gap: 6px;
   align-content: start;
   justify-items: center;
-  min-height: 62px;
   text-align: center;
+}
+
+.under > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  width: 100%;
 }
 
 #shares {
   display: flex;
-  width: min(100%, 480px);
+  flex: 0 1 420px;
   height: 30px;
   font-weight: 600;
 }
@@ -686,12 +775,6 @@ label:not(.setting, .row) {
   justify-content: flex-end;
   background: var(--orange);
   color: var(--on-orange, var(--ink));
-}
-
-.nets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
 }
 
 .field svg {
@@ -784,24 +867,39 @@ figure {
   gap: 8px;
 }
 
+/* Its side tells whose goal it is, except to those who do not see it. */
 figcaption {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
   font-weight: 600;
 }
 
+/* No list of players is above it then. */
+.only-nets figcaption {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+
 .net {
-  padding: 24px 28px 0;
+  padding: 16px 12px 0;
   border-bottom: 2px solid var(--line);
 }
 
 .net > div {
   position: relative;
   aspect-ratio: 2.78;
-  border: 4px solid var(--text);
+  border: 3px solid var(--text);
   border-bottom: 0;
   background: var(--ground);
 }
 
 .net .mark {
+  scale: 0.8;
   width: 24px;
   height: 24px;
   translate: -50% 50%;
@@ -1242,18 +1340,17 @@ dialog[open] {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .stage {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template: "side-0 side-1" "field field" "end-0 end-1" / minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px 2px;
   }
 
   .stage .field {
-    grid-row: 2;
-    grid-column: 1 / -1;
+    width: 100%;
   }
 
-  .nets {
-    gap: 16px;
+  .side {
+    align-self: start;
   }
 }

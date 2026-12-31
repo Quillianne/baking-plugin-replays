@@ -15,8 +15,8 @@ replay of each match of Rocket League, and shows how it was played.
     clock of the match showed, such as 4:06, or +0:32 in overtime.
   - **Field**: who holds the field at the cursor, or where a player, a team or the ball
     was, with the place of everyone at the cursor. A click on one of them shows where they
-    were. Below, both goals from the front with where each ball went in, or was going in
-    when someone stopped it.
+    were. Beside it, both goals from the front with where each ball went in, or was going
+    in when someone stopped it. The replay plays there by itself too, without the game.
 
 ![Which team holds the field, with the place of every player](docs/field.png)
 
@@ -48,7 +48,7 @@ The game only keeps the replays that the player saves. An option gets the others
 | Who has the ball | Estimated possession: the last team that touched it | Ball control: the team with a player within about 10 metres, clearly closer than the other team, or neutral when it is contested or free |
 | Players | Score, goals, assists, saves and shots | Boost, moves, place, duels and passes too |
 | Expected goals | No | In 2 against 2 only, as an estimate |
-| Move in time | The game does not allow it | A click also moves the game |
+| Move in time | The game does not allow it | A click also moves the game. Without it, the page plays the replay by itself |
 
 [Models and sources](docs/models.md) tells where each figure comes from, the projects that
 this plugin relies on, and how good the model of the field is on real matches.

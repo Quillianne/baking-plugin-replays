@@ -722,21 +722,29 @@ label:not(.setting, .row) {
   stroke-width: 0.4;
 }
 
-/* Where the ball goes by itself. Discreet, under the players. */
-#touches .way {
-  opacity: 0.6;
+/* Where the ball goes by itself, and how fast the players go. Under them. */
+#touches .moves {
   pointer-events: none;
 }
 
-#touches .way polyline {
+#touches .moves polyline {
   fill: none;
   stroke: var(--text);
-  stroke-width: 0.35;
-  stroke-dasharray: 1 0.8;
+  stroke-width: 0.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-#touches .way circle {
-  fill: var(--text);
+#touches .moves .way {
+  stroke-dasharray: 1.2 1.1;
+}
+
+#touches .moves .blue {
+  stroke: var(--blue);
+}
+
+#touches .moves .orange {
+  stroke: var(--orange);
 }
 
 #touches [data-view] {

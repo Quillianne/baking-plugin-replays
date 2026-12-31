@@ -620,12 +620,15 @@ find("settings").onclick = () => cameraDialog.showModal();
 find("camera-close").onclick = () => cameraDialog.close();
 startOnMe.onchange = () => void call("configure", { startOnMe: startOnMe.checked });
 viewOfMoment.onchange = () => void call("configure", { viewOfMoment: viewOfMoment.checked });
+find("moves").onclick = ({ currentTarget }) =>
+  void call("configure", { showMoves: (currentTarget as HTMLElement).getAttribute("aria-pressed") !== "true" });
 lightField.onchange = () => void call("configure", { lightField: lightField.checked });
 baking.watch<Settings & { knowsMe: boolean }>(`${CONTRACT}/settings`, (settings) => {
   startOnMe.checked = settings.startOnMe;
   viewOfMoment.checked = settings.viewOfMoment;
   lightField.checked = settings.lightField;
   field.use(settings.lightField ? "light" : "full");
+  field.showMoves(settings.showMoves);
   find("start-on-me-note").textContent = settings.knowsMe ? text.startOnMeNote : text.unknownMe;
 });
 

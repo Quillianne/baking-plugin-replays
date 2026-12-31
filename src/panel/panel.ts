@@ -1,7 +1,6 @@
 import { connect, type GameState, type SourceInfo, type Stop } from "@bakingcore/sdk";
 import {
   CONTRACT,
-  PATH,
   THIS_PC,
   type Analysis,
   type Answer,
@@ -96,7 +95,7 @@ function select(item: Item): void {
       team: item.team,
     });
   } else if (shown?.kind === "replay") {
-    position = item.seconds;
+    position = playing ? Math.max(item.start - LEAD, 0) : item.seconds;
     field.request();
   }
   showMoments();
@@ -194,7 +193,7 @@ function showMoments(): void {
     );
   }
   const current = list.find(isSelected) ?? (selected === null ? undefined : everything().find(isSelected));
-  find("moment-time").textContent = timeOf(current?.seconds ?? position ?? 0);
+  find("moment-time").textContent = timeOf((playing ? null : current?.seconds) ?? position ?? 0);
   find("moment-name").textContent = current ? current.name : list.length ? "" : text.noMoment;
   find("moment-tags").replaceChildren(...(current ? labels(current) : []));
   const at = list.findIndex(isSelected);
@@ -241,7 +240,7 @@ function showPosition(): void {
   cursor.disabled = shown?.kind !== "replay";
   cursor.style.setProperty("--done", String(Math.min(seconds / length(), 1)));
   cursor.setAttribute("aria-valuetext", timeOf(seconds));
-  if (selected === null) find("moment-time").textContent = timeOf(seconds);
+  if (selected === null || playing) find("moment-time").textContent = timeOf(seconds);
 }
 
 const cursor = find<HTMLInputElement>("cursor");
@@ -249,7 +248,8 @@ cursor.setAttribute("aria-label", text.cursor);
 /** The game takes a moment to go where the user went. */
 const ARRIVES_MS = 1_500;
 let heldUntil = 0;
-const isHeld = () => heldUntil === Infinity;
+/** Then the page draws it often, so faster and less finely. */
+const isMoving = () => heldUntil === Infinity || playing !== null;
 cursor.oninput = () => {
   heldUntil = Infinity;
   position = Number(cursor.value);
@@ -263,6 +263,50 @@ cursor.onchange = () => {
   heldUntil = Date.now() + ARRIVES_MS;
   field.request();
   if (shown?.inGame) void call("go", { seconds: Number(cursor.value) });
+};
+
+// The replay goes on by itself, without the game.
+const play = find<HTMLButtonElement>("play");
+/** In milliseconds. After a longer hole, such as behind another window, it goes on from there. */
+const LONGEST_FRAME = 250;
+const canPlay = () => shown?.kind === "replay" && !shown.inGame && !!shown.analysis;
+let playing: number | null = null;
+
+function showPlay(): void {
+  play.classList.toggle("on", playing !== null);
+  play.setAttribute("aria-label", playing === null ? text.play : text.pause);
+  play.title = playing === null ? text.play : text.pause;
+}
+showPlay();
+
+function stop(): void {
+  if (playing === null) return;
+  cancelAnimationFrame(playing);
+  playing = null;
+  showPlay();
+  // As fine as it can be, now that it stands still.
+  field.request();
+}
+
+play.onclick = () => {
+  if (playing !== null) return stop();
+  // Again from the start.
+  if ((position ?? 0) >= length()) position = 0;
+  let before = performance.now();
+  const move = (now: number) => {
+    const passed = Math.min(Math.max(now - before, 0), LONGEST_FRAME) / 1000;
+    before = now;
+    // The user holds the cursor.
+    if (heldUntil !== Infinity) {
+      position = Math.min((position ?? 0) + passed, length());
+      showPosition();
+      field.request();
+      if (position >= length()) return stop();
+    }
+    playing = requestAnimationFrame(move);
+  };
+  playing = requestAnimationFrame(move);
+  showPlay();
 };
 
 find("previous").onclick = () => step(-1);
@@ -303,7 +347,7 @@ function showFilters({ events, plays = [], players }: Analysis): void {
 
 // The field
 
-const field = prepareField({ position: () => position, isHeld });
+const field = prepareField({ position: () => position, isMoving });
 const showField = () => {
   if (shown?.analysis) field.show(shown.analysis, shown.kind === "replay");
 };
@@ -405,6 +449,7 @@ function show(next: Shown): void {
   const now = `${kind === "live" ? "match" : kind} ${source} ${name}`;
   if (now !== subject || (shown?.analysis && !analysis)) selected = null;
   if (now !== subject) {
+    stop();
     position = null;
     heldUntil = 0;
     opened = "";
@@ -457,7 +502,9 @@ function show(next: Shown): void {
       ? text.liveNote
       : text.matchNote;
   find("nets-note").textContent = isReplay ? text.netsReplayNote : text.netsLiveNote;
-  find("nets-card").hidden = isReplay && !analysis.complete;
+  find("part-field").classList.toggle("no-nets", isReplay && !analysis.complete);
+  play.hidden = !canPlay();
+  if (!canPlay()) stop();
   showField();
   find("teams-card").hidden = !showTeams(find("teams"), find("teams-note"), analysis, isReplay);
   showPlayers();
@@ -480,10 +527,9 @@ function follow(source: string): void {
       const fps = shown.analysis?.framesPerSecond;
       const seconds = place.frame !== null && fps ? place.frame / fps : place.seconds;
       if (seconds === position || Date.now() < heldUntil) return;
-      const isNew = Math.floor((seconds ?? 0) * PATH.perSecond) !== Math.floor((position ?? 0) * PATH.perSecond);
       position = seconds;
       showPosition();
-      if (isNew) field.request();
+      field.request();
     },
     { source, maxRate: 10 },
   );

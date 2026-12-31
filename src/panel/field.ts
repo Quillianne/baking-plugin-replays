@@ -1,7 +1,7 @@
 /** The field from above: who holds it, or where someone or the ball was. */
 
 import { FIELD, PATH, type Analysis, type Presence } from "../contract.ts";
-import { FOLLOW, carOf, groundAt, held, wayOf, type Car, type Front, type Ground } from "../front.ts";
+import { FOLLOW, carBetween, groundAt, held, wayOf, type Car, type Front, type Ground } from "../front.ts";
 import { WHOLE, colorOf, drawFront, drawHeat, drawSure, type Period } from "./map.ts";
 import { create, find, teamColor, update } from "./page.ts";
 import { nameOf } from "./sides.ts";
@@ -32,10 +32,10 @@ interface Cursor {
   /** In seconds, or `null` when nothing was chosen. */
   position(): number | null;
   /** It moves right now. */
-  isHeld(): boolean;
+  isMoving(): boolean;
 }
 
-export function prepareField({ position, isHeld }: Cursor) {
+export function prepareField({ position, isMoving }: Cursor) {
   let view = FRONT;
   let when: (typeof PERIODS)[number][0] = "match";
   let analysis: Analysis | null = null;
@@ -155,7 +155,8 @@ export function prepareField({ position, isHeld }: Cursor) {
     find("shares").hidden = now !== FRONT;
     find("moves").hidden = !knowsPaths;
 
-    const step = Math.ceil((position() ?? 0) * PATH.perSecond);
+    const exact = (position() ?? 0) * PATH.perSecond;
+    const step = Math.ceil(exact);
     const period: Period = !knowsPaths || when === "match"
       ? WHOLE
       : [when === "last" ? Math.max(step - LAST_SECONDS * PATH.perSecond, 0) : 0, step];
@@ -164,7 +165,7 @@ export function prepareField({ position, isHeld }: Cursor) {
       presence = all;
       presenceKey = JSON.stringify(all);
     }
-    const quick = isHeld() && when !== "match";
+    const quick = isMoving() && when !== "match";
     const colors = ["--ground", "--blue", "--orange"].map(colorOf);
     const drawing = [now, ...(now === FRONT ? [step] : [...period, quick]), ...colors, presenceKey].join(" ");
     const of = all.find((one) => keyOf(one) === now);
@@ -184,7 +185,7 @@ export function prepareField({ position, isHeld }: Cursor) {
         ? touches
             .filter(([, , team]) => now === EVERY_TOUCH || now === `${team}:`)
             .map(([x, y, team]) => dot(x * 120, y * 82, 0.9, teamColor(team)))
-        : [...(moves ? [movesAt(all, step)] : []), ...playersAt(all, step, of)]),
+        : [...(moves ? [movesAt(all, exact)] : []), ...playersAt(all, exact, of)]),
     );
   }
 
@@ -192,7 +193,7 @@ export function prepareField({ position, isHeld }: Cursor) {
     show(next: Analysis, fromReplay: boolean): void {
       analysis = next;
       // Only its start could be read.
-      find("map-card").hidden = fromReplay && next.presence.length === 0 && next.touches.length === 0;
+      find("part-field").classList.toggle("only-nets", fromReplay && next.presence.length === 0 && next.touches.length === 0);
       draw();
     },
     showMoves(next: boolean): void {
@@ -262,14 +263,14 @@ const HEAD = 1.3;
 const SHORTEST = 1.5;
 
 /** Where the ball goes in two seconds if nobody touches it, and how fast each player goes. */
-function movesAt(all: Presence[], step: number): SVGElement {
+function movesAt(all: Presence[], at: number): SVGElement {
   const group = shape("g", { class: "moves" });
   for (const one of all) {
-    const car = carOf(one, step);
+    const car = carBetween(one, at);
     if (!car) continue;
     const drawn = (x: number, y: number) => [(x / FIELD.length) * 120, (y / FIELD.width) * 82] as const;
     const line = (points: (readonly [number, number])[], className: string) =>
-      group.append(shape("polyline", { class: className, points: points.map((at) => at.map((one) => one.toFixed(2)).join()).join(" ") }));
+      group.append(shape("polyline", { class: className, points: points.map((point) => point.map((one) => one.toFixed(2)).join()).join(" ") }));
     if (one.team === null) {
       line(wayOf(car, Math.round(WAY / FOLLOW.seconds) + 1).map(({ x, y }) => drawn(x, y)), "way");
       continue;
@@ -291,11 +292,11 @@ function movesAt(all: Presence[], step: number): SVGElement {
 }
 
 /** Everyone at the cursor, with those that the user does not look at behind the others. */
-function playersAt(all: Presence[], step: number, of: Presence | undefined): SVGElement[] {
+function playersAt(all: Presence[], at: number, of: Presence | undefined): SVGElement[] {
   const isLooked = (one: Presence) =>
     !of || of.team === null || one.team === null || (one.team === of.team && (of.player === "" || one.player === of.player));
   const cars = new Map(all.flatMap((one) => {
-    const car = carOf(one, step);
+    const car = carBetween(one, at);
     // Whole, even along a wall.
     return car ? [[one, [inside(car.x / FIELD.length, 120), inside(car.y / FIELD.width, 82), larger(car)] as const]] : [];
   }));

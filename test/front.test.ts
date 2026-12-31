@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIELD, PATH, type Presence } from "../src/contract.ts";
-import { carOf, chance, ground, groundAt, held, wayOf, type Car, type Front } from "../src/front.ts";
+import { carBetween, carOf, chance, ground, groundAt, held, wayOf, type Car, type Front } from "../src/front.ts";
 
 /** Both from 0 to 1, and still unless told. */
 const car = (x: number, y: number, speed: Car["speed"] = [0, 0]): Car => ({ x: x * FIELD.length, y: y * FIELD.width, speed });
@@ -85,4 +85,14 @@ test("finds the cars and their speed in the paths", () => {
   const lineAt = (step: number) => groundAt(all, step)?.line ?? null;
   assert.ok(on(0.5, lineAt(2)) < 0.6);
   assert.ok(held(lineAt(3) ?? []) < held(lineAt(2) ?? []));
+});
+
+test("moves from a step to the next, unless it was put somewhere else", () => {
+  const cell = (column: number) => 54 * PATH.columns + column;
+  const one: Presence = { player: "a", team: 0, cells: [], path: [cell(20), cell(22), cell(150), -1], speeds: [0, 0], heights: [0, 10, 0, 0] };
+  assert.deepEqual([carBetween(one, 0.5)?.x, carBetween(one, 0.5)?.height], [carOf({ ...one, path: [cell(21)] }, 0)?.x, 50]);
+  assert.equal(carBetween(one, 1.5)?.x, carOf(one, 1)?.x);
+  assert.equal(carBetween(one, 2)?.x, carOf(one, 2)?.x);
+  assert.equal(carBetween(one, 2.5)?.x, carOf(one, 2)?.x);
+  assert.equal(carBetween(one, 3), null);
 });

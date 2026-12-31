@@ -202,6 +202,8 @@ export function held(line: Front): number {
 
 /** In seconds. */
 const FULL_TANK = 3;
+/** Of the ball, for each second. */
+const FASTEST_BALL = 6_000;
 /** In steps of a path, to know the speed of a car. */
 const BEFORE = 2;
 
@@ -228,6 +230,23 @@ export function carOf({ path, speeds, heights, climbs, boosts }: Presence, step:
   const [alongX = 0, alongY = 0] = speed;
   // Faster than any car: it was put somewhere else, for a kick-off or after a demolition.
   return { ...now, speed: Math.hypot(alongX, alongY) > TOO_FAST ? [0, 0] : [alongX, alongY] };
+}
+
+/** The same between two steps, for a drawing that moves smoothly. */
+export function carBetween(one: Presence, exact: number): Car | null {
+  const step = Math.floor(exact);
+  const [from, to] = [carOf(one, step), carOf(one, Math.ceil(exact))];
+  if (!from || !to) return from;
+  const far = Math.hypot(to.x - from.x, to.y - from.y) * PATH.perSecond;
+  // The ball goes faster than a car, and both are put somewhere else for a kick-off.
+  if (far > (one.team === null ? FASTEST_BALL * 1.2 : TOO_FAST)) return from;
+  const between = (a: number, b: number) => a + (b - a) * (exact - step);
+  return {
+    ...from,
+    x: between(from.x, to.x),
+    y: between(from.y, to.y),
+    ...(from.height !== undefined && to.height !== undefined && { height: between(from.height, to.height) }),
+  };
 }
 
 /** Who held the field at a step. A player who was just demolished has no car. */

@@ -7,7 +7,7 @@ replay of each match of Rocket League, and shows how it was played.
 
 - **Replays page**, for a replay, or live with less detail. The timeline stays at the
   top, with four parts below:
-  - **Summary**: the teams compared, and the key moments with the score.
+  - **Summary**: the teams compared, with the part of the field that each one held, and the key moments with the score.
   - **Players**: score, boost, moves and place of each one, in tables that sort. A
     click on a player opens their own page, beside the average of the match.
   - **Moments**: goals and how they came, saves, shots, crossbars, demolitions,

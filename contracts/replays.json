@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.15",
+  "version": "1.16",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -648,6 +648,13 @@
                 "null"
               ],
               "description": "Goals that the chances of each team were worth, blue then orange. An estimate, only known for two against two."
+            },
+            "fieldHeld": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "description": "The part of the field that each team held on average while the ball was in play, blue then orange, from 0 to 1. An estimate, and null for the maps of another shape. Missing while `measuring`, and before 1.16."
             },
             "measuring": {
               "type": "boolean",
@@ -1705,6 +1712,13 @@
                   "null"
                 ],
                 "description": "Goals that the chances of each team were worth, blue then orange. An estimate, only known for two against two."
+              },
+              "fieldHeld": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "description": "The part of the field that each team held on average while the ball was in play, blue then orange, from 0 to 1. An estimate, and null for the maps of another shape. Missing while `measuring`, and before 1.16."
               },
               "measuring": {
                 "type": "boolean",
@@ -3200,6 +3214,13 @@
                 ],
                 "description": "Goals that the chances of each team were worth, blue then orange. An estimate, only known for two against two."
               },
+              "fieldHeld": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "description": "The part of the field that each team held on average while the ball was in play, blue then orange, from 0 to 1. An estimate, and null for the maps of another shape. Missing while `measuring`, and before 1.16."
+              },
               "measuring": {
                 "type": "boolean",
                 "description": "The boost, the speed, `measures`, `plays` and the `tags` of the goals are still being worked out. Only with `quick`."
@@ -3832,6 +3853,13 @@
               "null"
             ],
             "description": "Goals that the chances of each team were worth, blue then orange. An estimate, only known for two against two."
+          },
+          "fieldHeld": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "The part of the field that each team held on average while the ball was in play, blue then orange, from 0 to 1. An estimate, and null for the maps of another shape. Missing while `measuring`, and before 1.16."
           },
           "measuring": {
             "type": "boolean",

@@ -200,6 +200,29 @@ export function held(line: Front): number {
   return blue / whole;
 }
 
+/** How many times a second the field is looked at for a whole match. Five times more moves the result by less than half a point. */
+const LOOKS = 1;
+
+/**
+ * The part of the field that each team held on average, while the ball was in play: from
+ * the first step of each of these times to the one before the last. `null` without paths.
+ */
+export function heldOver(presence: Presence[], play: [from: number, to: number][]): [blue: number, orange: number] | null {
+  let [blue, count] = [0, 0];
+  const every = PATH.perSecond / LOOKS;
+  for (const [from, to] of play) {
+    for (let step = Math.ceil(from / every) * every; step < to; step += every) {
+      const ground = groundAt(presence, step);
+      if (!ground) continue;
+      blue += held(ground.line);
+      count++;
+    }
+  }
+  if (count === 0) return null;
+  const part = Math.round((blue / count) * 1000) / 1000;
+  return [part, Math.round((1 - part) * 1000) / 1000];
+}
+
 /** In seconds. */
 const FULL_TANK = 3;
 /** Of the ball, for each second. */

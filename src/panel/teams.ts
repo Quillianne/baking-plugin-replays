@@ -13,7 +13,7 @@ const tenth = (value: number) =>
   value.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function showTeams(rows: HTMLElement, note: HTMLElement, analysis: Analysis, isReplay: boolean): boolean {
-  const { teams, control, plays, players, expected, measuring = false } = analysis;
+  const { teams, control, plays, players, expected, fieldHeld, measuring = false } = analysis;
   const pair = (of: "boost" | "speed" | "possession" | "territory"): Pair | null => {
     const [blue, orange] = [teams?.[0][of] ?? null, teams?.[1][of] ?? null];
     return blue === null || orange === null ? null : [blue, orange];
@@ -33,6 +33,8 @@ export function showTeams(rows: HTMLElement, note: HTMLElement, analysis: Analys
   const all: [name: string, values: Pair | "pending" | null, write: (value: number) => string][] = [
     // Better than the estimate, and never beside it: they are not the same thing.
     [text.possession, control ? null : pair("possession"), percent],
+    // Not for the maps of another shape, nor from another PC with an older version.
+    [text.fieldHeld, fieldHeld ?? (measuring && analysis.presence.length ? "pending" : null), percent],
     [text.territory, pair("territory"), percent],
     [text.expected, expected ?? null, tenth],
     [text.kickoffsWon, won("kickoff") ?? pending, whole],
@@ -71,6 +73,7 @@ export function showTeams(rows: HTMLElement, note: HTMLElement, analysis: Analys
       : isReplay
         ? text.possessionNote
         : text.estimateNote,
+    fieldHeld ? text.fieldHeldNote : "",
     expected ? text.expectedNote : "",
   ].join(" ");
   return control != null || shown.length > 0;

@@ -442,9 +442,9 @@ const fr: typeof en = {
     duel: "Duel",
     pass: "Passe",
   },
-  epicSave: "Arrêt épique",
+  epicSave: "Sauvetage miraculeux",
   tell({ kind, player, other, epic }) {
-    const what = epic ? "Arrêt épique" : fr.kinds[kind];
+    const what = epic ? "Sauvetage miraculeux" : fr.kinds[kind];
     const by = player ? `${what} ${of(player)}` : what;
     if (!other) return by;
     const more = { goal: `, passe ${of(other)}`, save: ` sur un tir ${of(other)}` };

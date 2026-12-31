@@ -512,6 +512,38 @@
               ],
               "description": "The part of the time in play when neither team had the ball, from 0 to 1. Missing while `measuring`, from what was kept before, and from an older version, whose possession went by the last touch alone."
             },
+            "control": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Always missing since 1.17. It told who had a player close to the ball: see `possession` and `neutral` instead.",
+              "properties": {
+                "blue": {
+                  "type": "number",
+                  "description": "Blue players were at the ball, alone or clearly closer."
+                },
+                "orange": {
+                  "type": "number",
+                  "description": "Orange players were at the ball, alone or clearly closer."
+                },
+                "contested": {
+                  "type": "number",
+                  "description": "Players of both teams were, about as close."
+                },
+                "free": {
+                  "type": "number",
+                  "description": "Nobody was."
+                }
+              },
+              "required": [
+                "blue",
+                "orange",
+                "contested",
+                "free"
+              ],
+              "deprecated": true
+            },
             "touches": {
               "type": "array",
               "description": "Live only. Each is `[x, y, team]`, from 0 to 1 on a field that lies on its side: from the blue net to the orange one, then from top to bottom."
@@ -1558,6 +1590,38 @@
                   "null"
                 ],
                 "description": "The part of the time in play when neither team had the ball, from 0 to 1. Missing while `measuring`, from what was kept before, and from an older version, whose possession went by the last touch alone."
+              },
+              "control": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Always missing since 1.17. It told who had a player close to the ball: see `possession` and `neutral` instead.",
+                "properties": {
+                  "blue": {
+                    "type": "number",
+                    "description": "Blue players were at the ball, alone or clearly closer."
+                  },
+                  "orange": {
+                    "type": "number",
+                    "description": "Orange players were at the ball, alone or clearly closer."
+                  },
+                  "contested": {
+                    "type": "number",
+                    "description": "Players of both teams were, about as close."
+                  },
+                  "free": {
+                    "type": "number",
+                    "description": "Nobody was."
+                  }
+                },
+                "required": [
+                  "blue",
+                  "orange",
+                  "contested",
+                  "free"
+                ],
+                "deprecated": true
               },
               "touches": {
                 "type": "array",
@@ -3036,6 +3100,38 @@
                 ],
                 "description": "The part of the time in play when neither team had the ball, from 0 to 1. Missing while `measuring`, from what was kept before, and from an older version, whose possession went by the last touch alone."
               },
+              "control": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Always missing since 1.17. It told who had a player close to the ball: see `possession` and `neutral` instead.",
+                "properties": {
+                  "blue": {
+                    "type": "number",
+                    "description": "Blue players were at the ball, alone or clearly closer."
+                  },
+                  "orange": {
+                    "type": "number",
+                    "description": "Orange players were at the ball, alone or clearly closer."
+                  },
+                  "contested": {
+                    "type": "number",
+                    "description": "Players of both teams were, about as close."
+                  },
+                  "free": {
+                    "type": "number",
+                    "description": "Nobody was."
+                  }
+                },
+                "required": [
+                  "blue",
+                  "orange",
+                  "contested",
+                  "free"
+                ],
+                "deprecated": true
+              },
               "touches": {
                 "type": "array",
                 "description": "Live only. Each is `[x, y, team]`, from 0 to 1 on a field that lies on its side: from the blue net to the orange one, then from top to bottom."
@@ -3651,6 +3747,38 @@
               "null"
             ],
             "description": "The part of the time in play when neither team had the ball, from 0 to 1. Missing while `measuring`, from what was kept before, and from an older version, whose possession went by the last touch alone."
+          },
+          "control": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Always missing since 1.17. It told who had a player close to the ball: see `possession` and `neutral` instead.",
+            "properties": {
+              "blue": {
+                "type": "number",
+                "description": "Blue players were at the ball, alone or clearly closer."
+              },
+              "orange": {
+                "type": "number",
+                "description": "Orange players were at the ball, alone or clearly closer."
+              },
+              "contested": {
+                "type": "number",
+                "description": "Players of both teams were, about as close."
+              },
+              "free": {
+                "type": "number",
+                "description": "Nobody was."
+              }
+            },
+            "required": [
+              "blue",
+              "orange",
+              "contested",
+              "free"
+            ],
+            "deprecated": true
           },
           "touches": {
             "type": "array",

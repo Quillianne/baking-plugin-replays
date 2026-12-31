@@ -112,13 +112,36 @@ It says who holds the field now, and less about two seconds later.
 These are the ones that told the best who touches the ball next, not those of the engine of
 the game: a player also dodges, and picks boost up on the way.
 
+## Ball possession
+
+The rule is the same live and in a replay. It follows the possession of
+[subtr-actor](https://github.com/rlrml/subtr-actor) (MIT), written again here to work live:
+
+- A team has the ball from its first touch, once it touches it again within 3 seconds.
+- A single touch of the other team only challenges it. If the first team touches the ball
+  again within 3 seconds, it had it all along. If the other team does, it has it from its
+  own first touch.
+
+Two parts are our own:
+
+- After any other touch of a single team, that team has the ball for 1 second at most,
+  until somebody else touches it. This lowers the neutral time.
+- Touches of the same team within 0.12 seconds count as one: live, the game often tells
+  a single touch several times.
+
+The rest of the time is neutral, and the parts of the teams leave it out. On 41 matches of
+3 against 3 it is about 27% of the time in play, and 42% on 12 matches of 2 against 2. See
+`src/possession.ts`.
+
+The touches of a replay are those that subtr-actor works out, since the replay does not
+tell them all. Live, they are those that the game tells. They are close and not the same,
+so the figure of a match can move a little once its replay is read. A match joined on the
+way only counts from there.
+
 ## Our own rules
 
 These are simple rules of this plugin, not models from elsewhere:
 
-- **Ball control**: the team with a player within about 10 metres, clearly closer than the
-  other team. See `src/control.ts`.
-- **Estimated possession**: the last team that touched the ball.
 - **Where a save was going in**: the ball is followed with the gravity of the game and
   simple bounces. See `src/nets.ts`.
 - **Boost and speed, live or before the figures of subtr-actor are ready**: from the gauge

@@ -14,7 +14,6 @@ import {
   type TeamFigures,
   type Tick,
 } from "./contract.ts";
-import { control } from "./control.ts";
 import type { Decoded } from "./decode.ts";
 import { shares, tenth, together } from "./figures.ts";
 import type { ReplayHeader } from "./header.ts";
@@ -64,7 +63,6 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
     }),
     ...(decoded && { sides: [side(decoded.teams[0]), side(decoded.teams[1])] }),
     teams: decoded && teams(decoded),
-    control: decoded && control(decoded, framesPerSecond),
     touches: [],
     presence: decoded && isUsualField(header.map) ? presence(decoded, framesPerSecond) : [],
     complete: decoded !== null,
@@ -80,11 +78,11 @@ function rateOf({ play, playSeconds }: Decoded): number {
 const side = (name: string | null): Side => ({ name, color: null });
 
 function teams({ players, ...decoded }: Decoded): [TeamFigures, TeamFigures] {
-  const possession = shares(decoded.possession);
   const territory = shares(decoded.territory);
   const team = (number: 0 | 1): TeamFigures => ({
     ...together(players.filter((player) => player.team === number)),
-    possession: possession?.[number] ?? null,
+    // Worked out later, from who touched the ball.
+    possession: null,
     territory: territory?.[number] ?? null,
   });
   return [team(0), team(1)];

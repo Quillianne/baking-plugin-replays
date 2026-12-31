@@ -27,7 +27,7 @@ function decoded(events: Decoded["events"], at: (frame: number) => number[] | nu
   const boosts = players.map(() => new Float32Array(FRAMES).fill(NaN));
   return {
     frames: FRAMES, players, events, ball, cars, speeds, boosts, clock: [], playlist: null, teams: [null, null],
-    playSeconds: 100, play: [], possession: [60, 20], territory: [0, 0],
+    playSeconds: 100, play: [], territory: [0, 0],
   };
 }
 
@@ -154,8 +154,8 @@ test("compares the teams, and leaves out what is not known", () => {
   const known = { ...header, players: [{ ...result, name: "Éclair", team: 0 }, { ...result, name: "Late", team: 1 }] };
   const { teams, players: results } = analyse(known, decoded([], () => null));
   assert.deepEqual(teams, [
-    { boost: 400, speed: 50, possession: 0.75, territory: null },
-    { boost: 250, speed: 50, possession: 0.25, territory: null },
+    { boost: 400, speed: 50, possession: null, territory: null },
+    { boost: 250, speed: 50, possession: null, territory: null },
   ]);
   assert.deepEqual(results.map(({ boost, speed }) => [boost, speed]), [[100, 30], [null, null]]);
   assert.equal(analyse(known, null).teams, null);

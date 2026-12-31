@@ -45,7 +45,7 @@ The game only keeps the replays that the player saves. An option gets the others
 | Goals | Where the ball went in, sometimes only once the replay of the goal ends, since the game first sends the place of the goal before | Where the ball went in |
 | Saves | Where the ball was touched | Where the ball was going in, worked out from its speed |
 | Boost and speed | Hidden by the game for the other team while you play | Of everyone |
-| Who has the ball | Estimated possession: the last team that touched it | Ball control: the team with a player within about 10 metres, clearly closer than the other team, or neutral when it is contested or free |
+| Who has the ball | The team that touches it twice in a row within 3 seconds, from the first of these touches. A single touch gives it for 1 second at most, and the rest is neutral. The last seconds may still change | The same rule, once the figures of the players are there |
 | Players | Score, goals, assists, saves and shots | Boost, moves, place, duels and passes too |
 | Expected goals | No | In 2 against 2 only, as an estimate |
 | Move in time | The game does not allow it | A click also moves the game. Without it, the page plays the replay by itself |
@@ -149,6 +149,7 @@ With several bars, the page shows one at a time and the user chooses.
 | `src/folders.ts` | Finds the files, by name only |
 | `src/analysis.ts` | Tells the match from what the decoder found |
 | `src/live.ts` | Tells it from the events of the game |
+| `src/possession.ts` | Who has the ball, live and in a replay |
 | `src/figures.ts` | Boost, speed and possession, live |
 | `src/camera.ts` | Whom the camera of a replay goes to |
 | `src/matching.ts` | Finds the replay of a match |

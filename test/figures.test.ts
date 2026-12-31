@@ -61,18 +61,41 @@ test("knows only the user while they play", () => {
 
 test("shares the ball between the teams from its first touch", () => {
   const counter = new Counter();
-  const see = (at: number, team: number | null, changes: Partial<Match> = {}) =>
-    counter.update(match([], { ball: { speed: 0, team }, ...changes }), at);
-  see(0, 1, { phase: "countdown" });
-  // The game still names the team of the last goal.
-  see(100, 1);
-  see(1000, 1);
-  assert.equal(counter.teams[0].possession, null);
-  counter.touch(200);
-  see(1750, 0);
-  counter.touch(-200);
-  see(2000, 1);
-  see(2100, 1, { paused: true });
-  see(9000, 1);
-  assert.deepEqual(counter.teams.map(({ possession, territory }) => [possession, territory]), [[0.75, 0.75], [0.25, 0.25]]);
+  const see = (from: number, to: number, changes: Partial<Match> = {}) => {
+    for (let at = from; at <= to; at += 100) counter.update(match([], changes), at);
+  };
+  see(0, 0, { phase: "countdown" });
+  see(100, 1_000);
+  assert.deepEqual([counter.teams[0].possession, counter.neutral], [null, 1]);
+  // Between two states.
+  counter.touch(200, [0], 1_050);
+  see(1_100, 2_000);
+  counter.touch(200, [0], 2_050);
+  see(2_100, 2_500);
+  // The clock of play stands still.
+  see(2_600, 9_000, { paused: true });
+  see(9_100, 9_600);
+  counter.touch(-200, [1], 9_600);
+  see(9_700, 10_100);
+  // Nobody has it during a goal.
+  see(10_200, 15_000, { phase: "goal" });
+  counter.touch(-200, [1], 15_000);
+  see(15_100, 15_100, { phase: "countdown" });
+  see(15_200, 16_200);
+  const [blue, orange] = counter.teams;
+  assert.deepEqual([blue.possession, orange.possession], [0.796, 0.204]);
+  assert.deepEqual([blue.territory, orange.territory], [0.8, 0.2]);
+  assert.equal(counter.neutral, 0.443);
+});
+
+test("does not give the ball during a hole", () => {
+  const counter = new Counter();
+  counter.update(match([]), 0);
+  counter.touch(200, [0], 0);
+  counter.update(match([]), 500);
+  counter.update(match([]), 9_000);
+  counter.touch(200, [0], 9_000);
+  counter.update(match([]), 9_500);
+  assert.equal(counter.figures(match([])).seconds, 1);
+  assert.deepEqual([counter.teams[0].possession, counter.neutral], [1, 0]);
 });

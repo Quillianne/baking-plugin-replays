@@ -7,6 +7,7 @@
 
 import type { Match, Player } from "@bakingcore/sdk";
 import type { Figures, TeamFigures } from "./contract.ts";
+import { add, held, neutralPart, NOTHING, type Held, type TeamTouch } from "./possession.ts";
 
 /** A full tank lasts three seconds. */
 const BURN = 100 / 3;
@@ -30,7 +31,11 @@ export class Counter {
   readonly #drives = new Map<number, Drive>();
   #at: number | null = null;
   #seconds = 0;
-  #possession: Shares = [0, 0];
+  /** Who had the ball before the last kick-off, or before a hole. */
+  #before: Held = NOTHING;
+  /** Since then: when it started, and who touched the ball, in seconds of play. */
+  #from = 0;
+  #touches: TeamTouch[] = [];
   #territory: Shares = [0, 0];
   /** The ball was touched since the kick-off. */
   #touched = true;
@@ -47,23 +52,48 @@ export class Counter {
       return;
     }
     const passed = since > LONGEST ? 0 : since;
+    // Nobody knows who touched the ball meanwhile.
+    if (since > LONGEST) this.#closeTouches();
     this.#seconds += passed;
-    const { team } = match.ball;
-    if (this.#touched && (team === 0 || team === 1)) this.#possession[team] += passed;
     if (this.#touched && this.#half !== null) this.#territory[this.#half] += passed;
     for (const player of match.players) this.#drive(player, passed);
   }
 
   kickOff(): void {
+    this.#closeTouches();
     this.#touched = false;
     this.#half = null;
   }
 
-  /** The place of the ball is only known when it is touched. */
-  touch(y: number): void {
+  /**
+   * The place of the ball is only known when it is touched. `now` is on the same clock
+   * as that of `update`.
+   */
+  touch(y: number, teams: (number | null)[], now: number): void {
     this.#touched = true;
     // The blue team defends the negative side.
     this.#half = y > 0 ? 0 : 1;
+    if (this.#at === null) return;
+    const at = this.#seconds + Math.min(Math.max(now - this.#at, 0) / 1000, LONGEST);
+    for (const team of new Set(teams)) {
+      if (team === 0 || team === 1) this.#touches.push({ at, team });
+    }
+  }
+
+  /** The last three seconds may still change, once a touch confirms or takes the ball. */
+  get #held(): Held {
+    return add(this.#before, held(this.#touches, this.#from, this.#seconds));
+  }
+
+  /** The part of the time when neither team had the ball. */
+  get neutral(): number | null {
+    return neutralPart(this.#held);
+  }
+
+  #closeTouches(): void {
+    this.#before = this.#held;
+    this.#from = this.#seconds;
+    this.#touches = [];
   }
 
   /** What one player did, or `null` for what is not known. */
@@ -74,7 +104,8 @@ export class Counter {
   }
 
   get teams(): [TeamFigures, TeamFigures] {
-    const possession = shares(this.#possession);
+    const { blue, orange } = this.#held;
+    const possession = shares([blue, orange]);
     const territory = shares(this.#territory);
     const team = (number: 0 | 1): TeamFigures => ({
       // Those who left count too.
@@ -97,6 +128,7 @@ export class Counter {
         ...this.of(shortcut),
       })),
       teams: this.teams,
+      neutral: this.neutral,
     };
   }
 

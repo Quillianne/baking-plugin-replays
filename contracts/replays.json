@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.16",
+  "version": "1.17",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -460,7 +460,7 @@
                       "number",
                       "null"
                     ],
-                    "description": "From 0 to 1, going by the last team that touched the ball."
+                    "description": "From 0 to 1, the part of each team in the time when one of them had the ball. A team has it from its first touch once it touches it again within 3 seconds, and any single touch gives it for 1 second at most. The same rule live and in a replay. Null while `measuring`."
                   },
                   "territory": {
                     "type": [
@@ -505,36 +505,12 @@
                 ]
               }
             },
-            "control": {
+            "neutral": {
               "type": [
-                "object",
+                "number",
                 "null"
               ],
-              "description": "Who had the ball close, as parts of the time in play that add up to 1. Only from a whole replay, and missing from what was kept before. It is not the possession, which goes by the last touch: never show one as the other.",
-              "properties": {
-                "blue": {
-                  "type": "number",
-                  "description": "Blue players were at the ball, alone or clearly closer."
-                },
-                "orange": {
-                  "type": "number",
-                  "description": "Orange players were at the ball, alone or clearly closer."
-                },
-                "contested": {
-                  "type": "number",
-                  "description": "Players of both teams were, about as close."
-                },
-                "free": {
-                  "type": "number",
-                  "description": "Nobody was."
-                }
-              },
-              "required": [
-                "blue",
-                "orange",
-                "contested",
-                "free"
-              ]
+              "description": "The part of the time in play when neither team had the ball, from 0 to 1. Missing while `measuring`, from what was kept before, and from an older version, whose possession went by the last touch alone."
             },
             "touches": {
               "type": "array",
@@ -778,7 +754,7 @@
                   "number",
                   "null"
                 ],
-                "description": "From 0 to 1, going by the last team that touched the ball."
+                "description": "From 0 to 1, the part of each team in the time when one of them had the ball. A team has it from its first touch once it touches it again within 3 seconds, and any single touch gives it for 1 second at most. The same rule live and in a replay. Null while `measuring`."
               },
               "territory": {
                 "type": [
@@ -797,6 +773,13 @@
           },
           "minItems": 2,
           "maxItems": 2
+        },
+        "neutral": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The part of the time in play when neither team had the ball, from 0 to 1."
         }
       },
       "required": [
@@ -1524,7 +1507,7 @@
                         "number",
                         "null"
                       ],
-                      "description": "From 0 to 1, going by the last team that touched the ball."
+                      "description": "From 0 to 1, the part of each team in the time when one of them had the ball. A team has it from its first touch once it touches it again within 3 seconds, and any single touch gives it for 1 second at most. The same rule live and in a replay. Null while `measuring`."
                     },
                     "territory": {
                       "type": [
@@ -1569,36 +1552,12 @@
                   ]
                 }
               },
-              "control": {
+              "neutral": {
                 "type": [
-                  "object",
+                  "number",
                   "null"
                 ],
-                "description": "Who had the ball close, as parts of the time in play that add up to 1. Only from a whole replay, and missing from what was kept before. It is not the possession, which goes by the last touch: never show one as the other.",
-                "properties": {
-                  "blue": {
-                    "type": "number",
-                    "description": "Blue players were at the ball, alone or clearly closer."
-                  },
-                  "orange": {
-                    "type": "number",
-                    "description": "Orange players were at the ball, alone or clearly closer."
-                  },
-                  "contested": {
-                    "type": "number",
-                    "description": "Players of both teams were, about as close."
-                  },
-                  "free": {
-                    "type": "number",
-                    "description": "Nobody was."
-                  }
-                },
-                "required": [
-                  "blue",
-                  "orange",
-                  "contested",
-                  "free"
-                ]
+                "description": "The part of the time in play when neither team had the ball, from 0 to 1. Missing while `measuring`, from what was kept before, and from an older version, whose possession went by the last touch alone."
               },
               "touches": {
                 "type": "array",
@@ -3025,7 +2984,7 @@
                         "number",
                         "null"
                       ],
-                      "description": "From 0 to 1, going by the last team that touched the ball."
+                      "description": "From 0 to 1, the part of each team in the time when one of them had the ball. A team has it from its first touch once it touches it again within 3 seconds, and any single touch gives it for 1 second at most. The same rule live and in a replay. Null while `measuring`."
                     },
                     "territory": {
                       "type": [
@@ -3070,36 +3029,12 @@
                   ]
                 }
               },
-              "control": {
+              "neutral": {
                 "type": [
-                  "object",
+                  "number",
                   "null"
                 ],
-                "description": "Who had the ball close, as parts of the time in play that add up to 1. Only from a whole replay, and missing from what was kept before. It is not the possession, which goes by the last touch: never show one as the other.",
-                "properties": {
-                  "blue": {
-                    "type": "number",
-                    "description": "Blue players were at the ball, alone or clearly closer."
-                  },
-                  "orange": {
-                    "type": "number",
-                    "description": "Orange players were at the ball, alone or clearly closer."
-                  },
-                  "contested": {
-                    "type": "number",
-                    "description": "Players of both teams were, about as close."
-                  },
-                  "free": {
-                    "type": "number",
-                    "description": "Nobody was."
-                  }
-                },
-                "required": [
-                  "blue",
-                  "orange",
-                  "contested",
-                  "free"
-                ]
+                "description": "The part of the time in play when neither team had the ball, from 0 to 1. Missing while `measuring`, from what was kept before, and from an older version, whose possession went by the last touch alone."
               },
               "touches": {
                 "type": "array",
@@ -3665,7 +3600,7 @@
                     "number",
                     "null"
                   ],
-                  "description": "From 0 to 1, going by the last team that touched the ball."
+                  "description": "From 0 to 1, the part of each team in the time when one of them had the ball. A team has it from its first touch once it touches it again within 3 seconds, and any single touch gives it for 1 second at most. The same rule live and in a replay. Null while `measuring`."
                 },
                 "territory": {
                   "type": [
@@ -3710,36 +3645,12 @@
               ]
             }
           },
-          "control": {
+          "neutral": {
             "type": [
-              "object",
+              "number",
               "null"
             ],
-            "description": "Who had the ball close, as parts of the time in play that add up to 1. Only from a whole replay, and missing from what was kept before. It is not the possession, which goes by the last touch: never show one as the other.",
-            "properties": {
-              "blue": {
-                "type": "number",
-                "description": "Blue players were at the ball, alone or clearly closer."
-              },
-              "orange": {
-                "type": "number",
-                "description": "Orange players were at the ball, alone or clearly closer."
-              },
-              "contested": {
-                "type": "number",
-                "description": "Players of both teams were, about as close."
-              },
-              "free": {
-                "type": "number",
-                "description": "Nobody was."
-              }
-            },
-            "required": [
-              "blue",
-              "orange",
-              "contested",
-              "free"
-            ]
+            "description": "The part of the time in play when neither team had the ball, from 0 to 1. Missing while `measuring`, from what was kept before, and from an older version, whose possession went by the last touch alone."
           },
           "touches": {
             "type": "array",

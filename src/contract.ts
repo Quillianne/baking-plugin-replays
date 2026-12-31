@@ -131,20 +131,10 @@ export interface TeamFigures {
   boost: number | null;
   /** On average, in km/h, while the ball was in play. */
   speed: number | null;
-  /** From 0 to 1, going by the last team that touched the ball. */
+  /** From 0 to 1, in the time when one of the teams had the ball: see `possession.ts`. */
   possession: number | null;
   /** The part of the time when the ball was in the half of the other team. */
   territory: number | null;
-}
-
-/** Who had the ball close, as parts of the time that add up to 1. */
-export interface Control {
-  blue: number;
-  orange: number;
-  /** Players of both teams were at the ball. */
-  contested: number;
-  /** Nobody was. */
-  free: number;
 }
 
 /** The match of the game so far, to compare the teams. */
@@ -164,6 +154,8 @@ export interface Figures {
   }[];
   /** Blue, then orange. */
   teams: [TeamFigures, TeamFigures];
+  /** The part of the time in play when neither team had the ball, from 0 to 1. */
+  neutral?: number | null;
 }
 
 export interface Settings {
@@ -291,8 +283,11 @@ export interface Analysis {
   sides?: [Side, Side];
   /** Blue, then orange. Missing from what was kept before. */
   teams?: [TeamFigures, TeamFigures] | null;
-  /** Only from a whole replay. Missing from what was kept before. */
-  control?: Control | null;
+  /**
+   * The part of the time in play when neither team had the ball, from 0 to 1. Missing
+   * while `measuring`, and from an older version, which went by the last touch alone.
+   */
+  neutral?: number | null;
   /** Empty for a replay, which has the presence instead. */
   touches: Touch[];
   presence: Presence[];
@@ -311,7 +306,7 @@ export interface Analysis {
    */
   fieldHeld?: [number, number] | null;
   /**
-   * The boost, the speed and the `measures` are still being worked out: `read` again
+   * The boost, the speed, the possession and the `measures` are still being worked out: `read` again
    * without `quick`.
    */
   measuring?: boolean;

@@ -84,6 +84,7 @@ export class Live {
       })),
       sides: [side(match, 0), side(match, 1)],
       teams: this.#counter.teams,
+      neutral: this.#counter.neutral,
       touches: [...this.#touches],
       presence: [],
       complete: !match.joinedInProgress,
@@ -106,7 +107,7 @@ export class Live {
   }
 
   /** Says whether there is something new to show. */
-  add(event: GameEvent): boolean {
+  add(event: GameEvent, now = Date.now()): boolean {
     if (event.matchKey !== this.key) return false;
     // It comes at the end of the replay of the goal, even if the players skip it.
     if (event.type === "goalReplayed") return this.#placeGoal(event.data.location);
@@ -130,7 +131,8 @@ export class Live {
         return true;
       case "ballHit": {
         const { players, location } = event.data;
-        this.#counter.touch(location.y);
+        // Not `at`, which may be on the clock of another PC.
+        this.#counter.touch(location.y, players.map(({ team }) => team), now);
         for (const player of players) {
           this.#lastTouch.set(player.shortcut, { at, place: location });
         }

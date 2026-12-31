@@ -81,7 +81,7 @@ test("tells a match from the whole file", async () => {
       { frame: 3002, kind: "assist", player: 1 },
     ],
     clock: [[0, 300, false], [2990, 200, false], [8000, 0, false], [8100, 12, true]],
-    playSeconds: 0, play: [[0, 8900]], possession: [0, 0], territory: [0, 0],
+    playSeconds: 0, play: [[0, 8900]], territory: [0, 0],
   };
   const goals = [{ frame: 3000, player: "Brioche", team: 0 }, { frame: 8900, player: "", team: 1 }];
   const { played } = await bench({ one: match({ goals, players: [me, mate, foe] }) }, async () => decoded);

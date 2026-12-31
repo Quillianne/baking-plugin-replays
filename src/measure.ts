@@ -4,7 +4,8 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { Analysis, Measures, Play, Tag } from "./contract.ts";
-import { together } from "./figures.ts";
+import { shares, together } from "./figures.ts";
+import { neutralPart, type Held } from "./possession.ts";
 
 /** What the decoder says. */
 export interface Measured {
@@ -12,12 +13,13 @@ export interface Measured {
   goals: { frame: number; tags: Tag[] }[];
   plays: (Omit<Play, "id" | "seconds" | "other"> & { frame: number; other?: string | null })[];
   expected: [number, number] | null;
-  /** Not from the decoder: the thread adds it. */
+  /** Not from the decoder: the thread adds both. */
   fieldHeld: [number, number] | null;
+  ballHeld: Held | null;
 }
 
-/** Changes with what the decoder says and with the model of the field, so that nothing old is taken for new. */
-const VERSION = 2;
+/** Changes with what the decoder says and with our own models, so that nothing old is taken for new. */
+const VERSION = 3;
 /** Each takes a few kilobytes. */
 const KEPT = 1_000;
 /** In seconds, between both ways to date the same goal. */
@@ -117,7 +119,7 @@ export function waiting(analysis: Analysis): Analysis {
 
 export function withMeasures(
   analysis: Analysis,
-  { players, goals, plays, expected, fieldHeld }: Measured,
+  { players, goals, plays, expected, fieldHeld, ballHeld }: Measured,
 ): Analysis {
   const at = (frame: number) => Math.round((frame / (analysis.framesPerSecond || 30)) * 100) / 100;
   const after = Math.max(-1, ...analysis.events.map(({ id }) => id)) + 1;
@@ -127,6 +129,7 @@ export function withMeasures(
         .filter((player) => player.team === number)
         .map(({ boost, seconds, speed }) => ({ boost, seconds, speeds: speed * seconds })),
     );
+  const possession = ballHeld && shares([ballHeld.blue, ballHeld.orange]);
   return {
     ...analysis,
     events: analysis.events.map((event) => {
@@ -144,6 +147,7 @@ export function withMeasures(
       })),
     expected,
     fieldHeld,
+    neutral: ballHeld && neutralPart(ballHeld),
     players: analysis.players.map((player) => {
       const found = players.find(({ name, team }) => name === player.name && team === player.team);
       if (!found) return { ...player, measures: null };
@@ -152,8 +156,8 @@ export function withMeasures(
       return { ...player, boost: measures.boost, speed: measures.speed, measures };
     }),
     teams: analysis.teams && [
-      { ...analysis.teams[0], ...team(0) },
-      { ...analysis.teams[1], ...team(1) },
+      { ...analysis.teams[0], ...team(0), possession: possession?.[0] ?? null },
+      { ...analysis.teams[1], ...team(1), possession: possession?.[1] ?? null },
     ],
   };
 }

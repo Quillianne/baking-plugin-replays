@@ -77,9 +77,26 @@ the line by 0.9 (from 0.4 to 1.5): a single line has no room for a small place t
 holds behind the other. On the 20 matches of ordinary players, the color goes from 76.3% to
 78.8%, and the line from 72.1% to 75.0%.
 
-Without one of the three, the full model loses 1.3 points for the way of the ball, and 0.8
-for the height or for the boost. This was measured at the exact place of each touch, with
-the numbers of the replay before they are rounded.
+Each part was also tried alone and with another, with its own settings from the same 50
+matches. The time is the median for one map of 3 against 3 on the same computer, only to
+compare them:
+
+| What counts | Color | Line | Time |
+| --- | --- | --- | --- |
+| Lighter model | 74.0% | 74.0% | 1.0 ms |
+| 1.18.0 | 77.8% | 74.4% | 7.0 ms |
+| 1.18.0 with new settings | 78.6% | 76.1% | 5.4 ms |
+| Boost | 79.0% | 76.8% | 5.9 ms |
+| Way of the ball | 79.9% | 77.4% | 7.0 ms |
+| Height | 79.4% | 73.8% | 7.5 ms |
+| Boost, way of the ball | 80.2% | 77.5% | 7.8 ms |
+| Boost, height | 79.9% | 74.5% | 9.0 ms |
+| Way of the ball, height | 80.6% | 74.7% | 7.1 ms |
+| All three | 81.1% | 75.3% | 8.0 ms |
+| All three, on the cells of the lighter model | 80.8% | 75.0% | 2.0 ms |
+
+Height helps the color and not the line: it makes small places around the way of the ball,
+which one line cannot follow.
 
 It says who holds the field now, and less about two seconds later.
 

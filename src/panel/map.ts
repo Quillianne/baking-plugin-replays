@@ -70,9 +70,12 @@ export function drawHeat(
 /** How much of the color of a team its ground takes: the same everywhere, or the most. */
 const FLAT = 0.38;
 const SUREST = 0.62;
+/** In cells. Only for the eye: the edges around the way of the ball are sharp, and look like stairs. */
+const SOFT = 1.2;
 
 /** One small picture for each team, which fades where nobody is sure to come first. */
-export function drawSure({ columns, rows, values }: Sure): HTMLCanvasElement[] {
+export function drawSure(sure: Sure): HTMLCanvasElement[] {
+  const { columns, rows, values } = smooth(sure, SOFT);
   return ([["--blue", 1], ["--orange", -1]] as const).map(([name, side]) => {
     const canvas = document.createElement("canvas");
     [canvas.width, canvas.height] = [columns, rows];

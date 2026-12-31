@@ -18,7 +18,7 @@ plugin itself, from what boxcars tells of the format.
 
 ## Who holds the field
 
-The full model is the **pitch control** of William Spearman, from football ("Beyond
+This is the **pitch control** of William Spearman, from football ("Beyond
 Expected Goals", 2018). It tells how likely each team is to get a ball that goes to a
 place, from when each player can be there and when the ball is.
 
@@ -33,9 +33,6 @@ place, from when each player can be there and when the ball is.
   place on its way counts when the ball is there, and at its height. Somebody has to bring
   it to the others: there it counts on the ground, at 15 m/s as in football.
 - The jumps of a car are also those of RocketSim.
-- The lighter model only looks at who can be there first, an idea also from football. See
-  [A New Metric for Pitch Control based on an Intuitive Motion Model](https://www.sfu.ca/~tswartz/papers/pitch_control.pdf),
-  by Lucas Wu and Tim B. Swartz.
 - How a car speeds up is simplified from
   [the notes of smish.dev](https://www.smish.dev/rocket_league/ground_control), and its
   top speed is in [the values of RLGym](https://rlgym.org/Cheatsheets/game_values).
@@ -50,40 +47,40 @@ These parts are our own:
 - the single smooth line, which fits both best;
 - the share of each team, which is the ground on its side of the line.
 
-The way that a car faces does not count: on real replays, it did not help. The lighter
-model leaves out boost, height and the way of the ball too. Without them in the data, as
-from a PC with an older version, the full model goes by what it has.
+The way that a car faces does not count: on real replays, it did not help. When
+boost and height are not in the data, as from a PC with an older version, the model goes by
+what it has.
 
 Since the map is flat, a place can go to a team which looks further from it: the other one
 may be right below the ball, and not able to go that high.
 
 ### How good it is
 
-The settings of the full model were chosen on 50 matches between professionals, then tried
-on 100 others of the rest of the season, which had no part in any choice, and on 20 of
-ordinary players, which had one in what to count but not in the settings. This is how often the team that made the next touch at a place was the
-one that the model gave it to, on the 100 matches:
+The settings were chosen on 50 matches between professionals, then tried on 100 others of
+the rest of the season, which had no part in them. This is how often the team that made the
+next touch at a place was the one that the model gave it to, on these 100:
 
-| Before the touch | Halfway line | Lighter model | Full model, line | Full model, color | Color before |
+| Before the touch | Halfway line | Line | Color | Line in 1.18.0 | Color in 1.18.0 |
 | --- | --- | --- | --- | --- | --- |
-| 0.5 s (7,286 touches) | 57.7% | 78.5% | 80.1% | 88.1% | 85.2% |
-| 1 s (6,134) | 57.7% | 73.9% | 75.1% | 80.6% | 76.3% |
-| 2 s (2,949) | 57.4% | 63.2% | 64.1% | 65.0% | 62.9% |
-| All (16,369) | 57.7% | 74.0% | 75.3% | 81.1% | 77.8% |
+| 0.5 s (7,286 touches) | 57.7% | 79.5% | 87.3% | 79.0% | 85.2% |
+| 1 s (6,134) | 57.7% | 74.8% | 80.5% | 74.3% | 76.3% |
+| 2 s (2,949) | 57.4% | 64.0% | 65.2% | 63.3% | 62.9% |
+| All (16,369) | 57.7% | 75.0% | 80.8% | 74.4% | 77.8% |
 
-The last column is the full model of the version 1.18.0, without boost, height and the way
-of the ball. The color is better by 3.3 points (from 2.7 to 3.9 with 95% confidence), and
-the line by 0.9 (from 0.4 to 1.5): a single line has no room for a small place that a team
-holds behind the other. On the 20 matches of ordinary players, the color goes from 76.3% to
-78.8%, and the line from 72.1% to 75.0%.
+The version 1.18.0 had no boost, no height and no way of the ball. The color is better by
+2.9 points (from 2.4 to 3.4 with 95% confidence). The line may not be (+0.6, from -0.1 to
+1.1): it has no room for a small place that a team holds behind the other.
+
+On 20 matches of ordinary players (2,118 touches), the color goes from 76.3% to 77.0% and
+the line from 72.1% to 73.7%, which is too few touches to be sure of either.
 
 Each part was also tried alone and with another, with its own settings from the same 50
 matches. The time is the median for one map of 3 against 3 on the same computer, only to
-compare them:
+compare them. All but the first and the last look at 80 by 55 cells:
 
 | What counts | Color | Line | Time |
 | --- | --- | --- | --- |
-| Lighter model | 74.0% | 74.0% | 1.0 ms |
+| Only who comes first, the lighter model of 1.18.0 | 74.0% | 74.0% | 1.0 ms |
 | 1.18.0 | 77.8% | 74.4% | 7.0 ms |
 | 1.18.0 with new settings | 78.6% | 76.1% | 5.4 ms |
 | Boost | 79.0% | 76.8% | 5.9 ms |
@@ -93,7 +90,7 @@ compare them:
 | Boost, height | 79.9% | 74.5% | 9.0 ms |
 | Way of the ball, height | 80.6% | 74.7% | 7.1 ms |
 | All three | 81.1% | 75.3% | 8.0 ms |
-| All three, on the cells of the lighter model | 80.8% | 75.0% | 2.0 ms |
+| **All three, on 40 by 28 cells: the one of this plugin** | 80.8% | 75.0% | 2.0 ms |
 
 Height helps the color and not the line: it makes small places around the way of the ball,
 which one line cannot follow.

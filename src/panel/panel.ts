@@ -85,9 +85,13 @@ function length(): number {
 /** On the clock of the match. */
 const timeOf = (seconds: number) => clockAt(shown?.analysis ?? {}, seconds);
 
+/** In seconds of the replay. Playing past it leaves the moment. */
+let leavesAt = 0;
+
 /** The game follows, when it shows this replay. */
 function select(item: Item): void {
   selected = item.id;
+  leavesAt = item.seconds + LEAD;
   if (shown?.inGame) {
     void call("go", {
       seconds: item.start - LEAD,
@@ -106,16 +110,12 @@ function step(by: 1 | -1): void {
   const at = list.findIndex(isSelected);
   const current = selected === null ? null : (list[at] ?? everything().find(isSelected));
   // The one that is shown may not be among them, such as from the page of a player.
-  const next =
-    at >= 0 || !current
-      ? current
-        ? list[at + by]
-        : by === 1
-          ? list[0]
-          : list.at(-1)
-      : by === 1
-        ? list.find(({ seconds }) => seconds > current.seconds)
-        : list.findLast(({ seconds }) => seconds < current.seconds);
+  const from = current?.seconds ?? (shown?.kind === "replay" ? position : null);
+  let next: Item | undefined;
+  if (at >= 0) next = list[at + by];
+  else if (!from) next = by === 1 ? list[0] : list.at(-1);
+  else if (by === 1) next = list.find(({ seconds }) => seconds > from);
+  else next = list.findLast(({ seconds }) => seconds < from);
   if (next) select(next);
 }
 
@@ -299,7 +299,10 @@ play.onclick = () => {
     // The user holds the cursor.
     if (heldUntil !== Infinity) {
       position = Math.min((position ?? 0) + passed, length());
-      showPosition();
+      if (selected !== null && position > leavesAt) {
+        selected = null;
+        showMoments();
+      } else showPosition();
       field.request();
       if (position >= length()) return stop();
     }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIELD, PATH, type Presence } from "../src/contract.ts";
-import { carOf, chance, ground, groundAt, held, wayOf, type Car, type Front } from "../src/front.ts";
+import { carOf, chance, ground, groundAt, held, heldOver, wayOf, type Car, type Front } from "../src/front.ts";
 
 /** Both from 0 to 1, and still unless told. */
 const car = (x: number, y: number, speed: Car["speed"] = [0, 0]): Car => ({ x: x * FIELD.length, y: y * FIELD.width, speed });
@@ -85,4 +85,20 @@ test("finds the cars and their speed in the paths", () => {
   const lineAt = (step: number) => groundAt(all, step)?.line ?? null;
   assert.ok(on(0.5, lineAt(2)) < 0.6);
   assert.ok(held(lineAt(3) ?? []) < held(lineAt(2) ?? []));
+});
+
+test("tells the part of the field that each team held while the ball was in play", () => {
+  const cell = (column: number) => 54 * PATH.columns + column;
+  // Blue is far up the field in the first ten seconds, then far back.
+  const path = [...Array(50).fill(cell(110)), ...Array(50).fill(cell(20))];
+  const one = (player: string, team: number | null, path: number[]): Presence => ({ player, team, cells: [], path });
+  const all = [one("", null, Array(100).fill(cell(80))), one("a", 0, path), one("b", 1, Array(100).fill(cell(140)))];
+  const [first = 0, orange = 0] = heldOver(all, [[0, 50]]) ?? [];
+  const [last = 0] = heldOver(all, [[50, 100]]) ?? [];
+  assert.ok(first > last + 0.1);
+  near(first + orange, 1, 1e-9);
+  // Only what was in play counts.
+  near(heldOver(all, [[0, 50], [50, 100]])?.[0] ?? 0, (first + last) / 2, 1e-3);
+  assert.equal(heldOver(all, []), null);
+  assert.equal(heldOver([], [[0, 50]]), null);
 });

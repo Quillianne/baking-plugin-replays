@@ -45,7 +45,8 @@ These parts are our own:
 - far from every player, the ground goes to the team that defends that side, since who
   would be there first says little;
 - the single smooth line, which fits both best;
-- the share of each team, which is the ground on its side of the line.
+- the share of each team, which is the ground on its side of the line, and the one of a
+  whole match, which is its average once a second while the ball is in play.
 
 The way that a car faces does not count: on real replays, it did not help. When
 boost and height are not in the data, as from a PC with an older version, the model goes by

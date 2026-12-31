@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Settings of the analysis</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="settings.js"></script>
+  </head>
+  <body class="settings">
+    <main>
+      <h1 data-text="title"></h1>
+      <p class="soft small" data-text="settingsNote"></p>
+      <section id="camera">
+        <h2 data-text="camera"></h2>
+        <label class="setting">
+          <input id="start-on-me" type="checkbox" />
+          <span>
+            <span data-text="startOnMe"></span>
+            <span id="start-on-me-note" class="soft small"></span>
+          </span>
+        </label>
+        <label class="setting">
+          <input id="view-of-moment" type="checkbox" />
+          <span>
+            <span data-text="viewOfMoment"></span>
+            <span class="soft small" data-text="viewOfMomentNote"></span>
+          </span>
+        </label>
+      </section>
+      <!-- All of the download is in src/download and src/panel/download.ts. -->
+      <section id="download" hidden></section>
+      <!-- All of the upload is in src/upload and src/panel/upload.ts. -->
+      <section id="upload" hidden></section>
+    </main>
+
+    <p id="problem" role="alert"></p>
+  </body>
+</html>

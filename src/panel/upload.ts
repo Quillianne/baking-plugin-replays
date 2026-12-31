@@ -1,7 +1,8 @@
-/** The part of the page about the upload: its settings, and a button for the replay shown. */
+/** The part of the pages about the upload: its settings, and a button for the replay shown. */
 
 import type { Baking } from "@bakingcore/sdk";
-import { CONTRACT, THIS_PC, type Inputs, type Shown, type UploadProblem, type UploadState } from "../contract.ts";
+import { CONTRACT, THIS_PC, type Shown, type UploadProblem, type UploadState } from "../contract.ts";
+import type { Call } from "./call.ts";
 import { create, find, option, update } from "./page.ts";
 import { language } from "./text.ts";
 
@@ -56,11 +57,8 @@ const fr: typeof en = {
 };
 const text = language === "fr" ? fr : en;
 
-type Call = <Name extends keyof Inputs>(name: Name, input: Inputs[Name]) => Promise<unknown>;
-
 /** Gives what to call when the page shows something else. */
 export function followUpload(baking: Baking, call: Call): (shown: Shown) => void {
-  const section = find("upload");
   const button = find<HTMLButtonElement>("send");
   const link = find<HTMLAnchorElement>("sent");
   let state: UploadState | null = null;
@@ -81,6 +79,20 @@ export function followUpload(baking: Baking, call: Call): (shown: Shown) => void
       if (name !== null) void call("upload", { name });
     };
   };
+
+  baking.watch<UploadState>(`${CONTRACT}/upload`, (next) => {
+    state = next;
+    showButton();
+  });
+
+  return (next) => {
+    shown = next;
+    showButton();
+  };
+}
+
+export function showUploadSettings(baking: Baking, call: Call): void {
+  const section = find("upload");
 
   const toggle = (enabled: boolean) => {
     const label = create("label", "setting");
@@ -132,9 +144,7 @@ export function followUpload(baking: Baking, call: Call): (shown: Shown) => void
     return [create("p", "", text.getKey), first, row];
   };
 
-  baking.watch<UploadState>(`${CONTRACT}/upload`, (next) => {
-    state = next;
-    const { enabled, hasKey, visibility, problem } = next;
+  baking.watch<UploadState>(`${CONTRACT}/upload`, ({ enabled, hasKey, visibility, problem }) => {
     section.hidden = false;
     update(section, { enabled, hasKey, visibility, problem }, () => [
       create("h2", "", text.title),
@@ -148,11 +158,5 @@ export function followUpload(baking: Baking, call: Call): (shown: Shown) => void
           ]
         : []),
     ]);
-    showButton();
   });
-
-  return (next) => {
-    shown = next;
-    showButton();
-  };
 }

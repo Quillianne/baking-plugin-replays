@@ -61,7 +61,7 @@ Goals, score and statistics are at the start of the file, and still show.
 
 ## Automatic download
 
-Off unless you turn it on in the settings of the page. A minute after you close the
+Off unless you turn it on in the settings of BakingCore, under “Analysis”. A minute after you close the
 game, it gets the replays of your last matches, which the servers of the game keep for a
 short time: 20 matches at most. It does nothing while the game runs, since both cannot
 be connected at once.

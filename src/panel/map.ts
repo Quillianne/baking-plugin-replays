@@ -1,11 +1,9 @@
 /** The map: how long each one stayed where, or where the ball was touched. */
 
 import { GRID, type Presence } from "../contract.ts";
-import { LEVELS, SIDES, SPREAD, WIDE, levels, sides, smooth, spent, type Grid } from "../heat.ts";
-import { create } from "./page.ts";
-import { text } from "./text.ts";
+import type { Front, Sure } from "../front.ts";
+import { LEVELS, SPREAD, WIDE, levels, smooth, spent, type Grid } from "../heat.ts";
 
-export const BOTH = "both";
 export type Period = [from: number, to: number];
 export const WHOLE: Period = [0, Infinity];
 
@@ -36,25 +34,10 @@ function shades(name: string, count: number, end = 1.3): Color[] {
   });
 }
 
-/** The colors of the map, with words on both sides. */
-function scale(before: string, colors: Color[], after: string): HTMLElement {
-  const steps = create("div");
-  steps.append(
-    ...(before ? [create("span", "", before)] : []),
-    ...colors.map((color) => {
-      const step = create("i");
-      step.style.background = `rgb(${color.join(" ")})`;
-      return step;
-    }),
-    create("span", "", after),
-  );
-  return steps;
-}
-
 export interface Drawing {
   presence: Presence[];
-  /** The index of a presence, or `BOTH` teams. */
-  of: string;
+  /** One of the presences. */
+  of: Presence;
   period: Period;
   /** Smaller, to keep up with a cursor that moves. */
   quick?: boolean;
@@ -63,33 +46,14 @@ export interface Drawing {
 
 export function drawHeat(
   canvas: HTMLCanvasElement,
-  legend: HTMLElement | null,
-  { presence, of, period, quick = false, isShort = false }: Drawing,
+  { presence, of: layer, period, quick = false, isShort = false }: Drawing,
 ): void {
   const pen = canvas.getContext("2d");
   const [width, height] = quick ? [384, 262] : [960, 656];
   canvas.width = width;
   canvas.height = height;
-  const [blue, orange] = [0, 1].map((team) =>
-    presence.find((layer) => layer.team === team && layer.player === ""),
-  );
-  const layer = presence[Number(of)];
-  let picture: Uint8Array;
-  let colors: Color[];
-  if (of === BOTH && blue && orange) {
-    const [ofBlue, ofOrange, contested] = [shades("--blue", SIDES, 1), shades("--orange", SIDES, 1), colorOf("--contested")];
-    colors = [...ofBlue, ...ofOrange, contested];
-    picture = sides(gridOf(blue, presence, period, WIDE), gridOf(orange, presence, period, WIDE), width, height);
-    legend?.replaceChildren(
-      scale("", ofBlue, text.blue),
-      scale("", ofOrange, text.orange),
-      scale("", [contested], text.contested),
-    );
-  } else if (layer) {
-    colors = shades(layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange", LEVELS);
-    picture = levels(gridOf(layer, presence, period, isShort ? WIDE : SPREAD), width, height);
-    legend?.replaceChildren(scale(text.littleTime, colors, text.muchTime));
-  } else return;
+  const colors = shades(layer.team === null ? "--heat" : layer.team === 0 ? "--blue" : "--orange", LEVELS);
+  const picture = levels(gridOf(layer, presence, period, isShort ? WIDE : SPREAD), width, height);
   const image = new ImageData(width, height);
   for (let at = 0; at < picture.length; at++) {
     const color = colors[(picture[at] ?? 0) - 1];
@@ -101,4 +65,58 @@ export function drawHeat(
     image.data[at * 4 + 3] = 255;
   }
   pen?.putImageData(image, 0, 0);
+}
+
+/** How much of the color of a team its ground takes: the same everywhere, or the most. */
+const FLAT = 0.38;
+const SUREST = 0.62;
+
+/** One small picture for each team, which fades where nobody is sure to come first. */
+export function drawSure({ columns, rows, values }: Sure): HTMLCanvasElement[] {
+  return ([["--blue", 1], ["--orange", -1]] as const).map(([name, side]) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [columns, rows];
+    const image = new ImageData(columns, rows);
+    const [red = 0, green = 0, blue = 0] = colorOf(name);
+    for (const [at, value] of values.entries()) {
+      image.data.set([red, green, blue, Math.round(Math.max(value * side, 0) * SUREST * 255)], at * 4);
+    }
+    canvas.getContext("2d")?.putImageData(image, 0, 0);
+    return canvas;
+  });
+}
+
+/** The ground that each team holds, with the front between them. Without pictures, in flat colors. */
+export function drawFront(canvas: HTMLCanvasElement, line: Front | null, pictures: HTMLCanvasElement[] | null): void {
+  const pen = canvas.getContext("2d");
+  if (!pen) return;
+  const [width, height] = [canvas.width, canvas.height] = [960, 656];
+  if (!line) return;
+  // From wall to wall, through the middle of each row.
+  const points = [line[0] ?? 0, ...line, line.at(-1) ?? 0].map((x, at) => {
+    const y = Math.min(Math.max((at - 0.5) / line.length, 0), 1);
+    return [x * width, y * height] as const;
+  });
+  for (const [team, [name, end]] of ([["--blue", 0], ["--orange", width]] as const).entries()) {
+    pen.save();
+    pen.beginPath();
+    pen.moveTo(end, 0);
+    for (const [x, y] of points) pen.lineTo(x, y);
+    pen.lineTo(end, height);
+    const picture = pictures?.[team];
+    if (picture) {
+      pen.clip();
+      pen.imageSmoothingQuality = "high";
+      pen.drawImage(picture, 0, 0, width, height);
+    } else {
+      pen.fillStyle = `rgb(${shades(name, 1, FLAT)[0]?.join(" ")})`;
+      pen.fill();
+    }
+    pen.restore();
+  }
+  pen.beginPath();
+  for (const [x, y] of points) pen.lineTo(x, y);
+  pen.strokeStyle = `rgb(${colorOf("--text").join(" ")})`;
+  pen.lineWidth = 5;
+  pen.stroke();
 }

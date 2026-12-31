@@ -118,6 +118,13 @@ export interface Measures {
   expected: number | null;
 }
 
+/** How a team is shown. `null` for the usual name or color, or when nobody knows it. */
+export interface Side {
+  name: string | null;
+  /** Such as `#1873FF`. Only live: a replay does not tell it. */
+  color: string | null;
+}
+
 /** Unknown values are `null`. */
 export interface TeamFigures {
   /** Points of the gauge that were used: 100 is a full tank. */
@@ -164,6 +171,8 @@ export interface Settings {
   startOnMe: boolean;
   /** Going to a moment also goes to the view of the player who made it. */
   viewOfMoment: boolean;
+  /** The page works out who holds the field in a lighter way. */
+  lightField: boolean;
 }
 
 export type DownloadProblem =
@@ -244,6 +253,11 @@ export interface Presence {
    * not on the field. Not for a whole team, and missing from what was kept before.
    */
   path?: number[];
+  /**
+   * For each step of the path of a player, how fast their car goes on that same field: to
+   * the right, then to the bottom, in metres per second. From the replay itself.
+   */
+  speeds?: number[];
 }
 
 /**
@@ -267,6 +281,8 @@ export interface Analysis {
   /** The same, put together by attack. Missing from what was kept before. */
   moments?: Moment[];
   players: Result[];
+  /** Blue, then orange. Missing from what was kept before. */
+  sides?: [Side, Side];
   /** Blue, then orange. Missing from what was kept before. */
   teams?: [TeamFigures, TeamFigures] | null;
   /** Only from a whole replay. Missing from what was kept before. */
@@ -495,6 +511,8 @@ export interface Inputs {
   upload: { name: string };
 }
 
+/** In the unit of the game. */
+export const METRE = 100;
 /** The field and the nets, in the unit of the game. */
 export const FIELD = { length: 12_000, width: 8_192, goalLine: 5_120 };
 export const GOAL = { half: 892.755, height: 642.775 };

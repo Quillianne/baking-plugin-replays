@@ -101,7 +101,7 @@ test("follows the match, and reads the replays that the game saved", options, as
 
   // Another replay than the one of the match: the camera starts on the user.
   const settings = await seen<{ knowsMe: boolean }>("settings", ({ knowsMe }) => knowsMe);
-  assert.deepEqual(settings, { startOnMe: true, viewOfMoment: false, knowsMe: true });
+  assert.deepEqual(settings, { startOnMe: true, viewOfMoment: false, lightField: false, knowsMe: true });
   await baking.call("baking.replays@1/open", { name: "ABC", evenPlaying: true });
   await new Promise<void>((resolve) => {
     baking.game.onState(({ match }) => {

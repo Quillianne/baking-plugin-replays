@@ -10,11 +10,11 @@
   <body>
     <aside id="column" hidden>
       <div class="team first">
-        <h2 class="tall" data-text="blue"></h2>
+        <h2 class="tall" data-side="0"></h2>
         <output id="blue"></output>
       </div>
       <div class="team second">
-        <h2 class="tall" data-text="orange"></h2>
+        <h2 class="tall" data-side="1"></h2>
         <output id="orange"></output>
       </div>
       <nav id="tabs">
@@ -108,8 +108,8 @@
                 <section class="card" id="player-map">
                   <h2 data-text="whereTheyPlayed"></h2>
                   <div class="ends small">
-                    <span class="blue" data-text="blueNet"></span>
-                    <span class="orange" data-text="orangeNet"></span>
+                    <span class="blue" data-net="0"></span>
+                    <span class="orange" data-net="1"></span>
                   </div>
                   <div class="field" role="img">
                     <canvas id="player-heat" class="heat" width="960" height="656"></canvas>
@@ -135,49 +135,47 @@
           <p id="no-moment" class="soft" data-text="noneListed" hidden></p>
         </section>
 
-        <div id="part-field" class="columns" hidden>
-          <section id="map-card" class="card wide">
-            <div class="row">
-              <h2 id="map-title"></h2>
-              <div id="map-choices">
-                <select id="map-of"></select>
-                <select id="map-time"></select>
+        <div id="part-field" hidden>
+          <section id="map-card" class="card">
+            <div id="views" class="chips" role="group"></div>
+            <div class="stage">
+              <div id="side-0" class="side"></div>
+              <div id="field" class="field" role="img">
+                <canvas id="heat" class="heat" width="960" height="656"></canvas>
+                <svg viewBox="0 0 120 82" aria-hidden="true">
+                  <g id="field-nets">
+                    <path class="blue" d="M.5 32H8.8V50H.5Z" />
+                    <path class="orange" d="M119.5 32H111.2V50H119.5Z" />
+                  </g>
+                  <g id="lines">
+                    <path
+                      d="M20.3 .5H99.7L111.2 12V32H119.5V50H111.2V70L99.7 81.5H20.3L8.8 70V50H.5V32H8.8V12Z M60 .5V81.5"
+                    />
+                    <circle cx="60" cy="41" r="9" />
+                  </g>
+                  <g id="touches"></g>
+                </svg>
               </div>
+              <div id="side-1" class="side"></div>
             </div>
-            <div class="ends small">
-              <span class="blue" data-text="blueNet"></span>
-              <span class="orange" data-text="orangeNet"></span>
+            <div class="under">
+              <div id="periods" class="chips" role="group"></div>
+              <div id="shares"><span></span><span></span></div>
+              <p id="map-note" class="soft small"></p>
             </div>
-            <div id="field" class="field" role="img">
-              <canvas id="heat" class="heat" width="960" height="656"></canvas>
-              <svg viewBox="0 0 120 82" aria-hidden="true">
-                <g id="field-nets">
-                  <path class="blue" d="M.5 32H8.8V50H.5Z" />
-                  <path class="orange" d="M119.5 32H111.2V50H119.5Z" />
-                </g>
-                <g id="touches"></g>
-                <g id="lines">
-                  <path
-                    d="M20.3 .5H99.7L111.2 12V32H119.5V50H111.2V70L99.7 81.5H20.3L8.8 70V50H.5V32H8.8V12Z M60 .5V81.5"
-                  />
-                  <circle cx="60" cy="41" r="9" />
-                </g>
-              </svg>
-            </div>
-            <div id="map-scale" class="soft small">
-            </div>
-            <p id="map-note" class="soft small"></p>
           </section>
-          <section class="card narrow" id="nets-card">
+          <section class="card" id="nets-card">
             <h2 data-text="nets"></h2>
-            <figure>
-              <figcaption class="orange" data-text="orangeNet"></figcaption>
-              <div class="net"><div id="net-1"></div></div>
-            </figure>
-            <figure>
-              <figcaption class="blue" data-text="blueNet"></figcaption>
-              <div class="net"><div id="net-0"></div></div>
-            </figure>
+            <div class="nets">
+              <figure>
+                <figcaption class="blue" data-net="0"></figcaption>
+                <div class="net"><div id="net-0"></div></div>
+              </figure>
+              <figure>
+                <figcaption class="orange" data-net="1"></figcaption>
+                <div class="net"><div id="net-1"></div></div>
+              </figure>
+            </div>
             <p id="nets-note" class="soft small"></p>
           </section>
         </div>
@@ -230,6 +228,13 @@
         <span>
           <span data-text="viewOfMoment"></span>
           <span class="soft small" data-text="viewOfMomentNote"></span>
+        </span>
+      </label>
+      <label class="setting">
+        <input id="light-field" type="checkbox" />
+        <span>
+          <span data-text="lightField"></span>
+          <span class="soft small" data-text="lightFieldNote"></span>
         </span>
       </label>
       <!-- All of the download is in src/download and src/panel/download.ts. -->

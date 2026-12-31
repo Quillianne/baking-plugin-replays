@@ -2,13 +2,11 @@
 
 :root {
   --heat: #a86a00;
-  --contested: #8c7a9e;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --heat: #f2b84b;
-    --contested: #756080;
   }
 }
 
@@ -155,12 +153,12 @@ label:not(.setting, .row) {
 
 .team.first {
   background: var(--blue);
-  color: var(--paper);
+  color: var(--on-blue, var(--paper));
 }
 
 .team.second {
   background: var(--orange);
-  color: var(--ink);
+  color: var(--on-orange, var(--ink));
 }
 
 /* The page */
@@ -206,7 +204,7 @@ label:not(.setting, .row) {
 /* No line between the field of colour and what follows. */
 #part-summary > .card,
 #part-moments,
-#part-field > .card,
+#part-field > .card:first-child,
 #players-card {
   border-top: 0;
   margin-top: 0;
@@ -604,36 +602,96 @@ label:not(.setting, .row) {
   );
 }
 
-#map-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+/* The players of each team, on the side of their goal. */
+.stage {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) 132px;
+  gap: 14px;
+  align-items: center;
 }
 
-#map-scale {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 20px;
-}
-
-#map-scale > div {
-  display: flex;
-  align-items: center;
+#views,
+#periods {
+  justify-content: center;
   gap: 2px;
 }
 
-#map-scale span {
-  margin: 0 6px;
+.side {
+  display: grid;
+  gap: 2px;
 }
 
-#map-scale span:first-child {
-  margin-left: 0;
+.side button {
+  display: block;
+  min-height: 34px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-#map-scale i {
-  width: 24px;
-  height: 10px;
+#side-1 button {
+  text-align: right;
+}
+
+.side button.whole {
+  padding-block: 7px;
+  font: 400 15px/1.3 var(--title);
+  text-transform: uppercase;
+}
+
+.side button.whole,
+.side button.whole:hover:not(:disabled) {
+  background: var(--blue);
+  color: var(--on-blue, var(--paper));
+}
+
+#side-1 button.whole,
+#side-1 button.whole:hover:not(:disabled) {
+  background: var(--orange);
+  color: var(--on-orange, var(--ink));
+}
+
+.side button.whole[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--text);
+}
+
+/* As high for the periods and for the shares, so that nothing moves. */
+.under {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  justify-items: center;
+  min-height: 62px;
+  text-align: center;
+}
+
+#shares {
+  display: flex;
+  width: min(100%, 480px);
+  height: 30px;
+  font-weight: 600;
+}
+
+#shares span {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  background: var(--blue);
+  color: var(--on-blue, var(--paper));
+  white-space: nowrap;
+}
+
+#shares span:last-child {
+  justify-content: flex-end;
+  background: var(--orange);
+  color: var(--on-orange, var(--ink));
+}
+
+.nets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
 }
 
 .field svg {
@@ -656,6 +714,41 @@ label:not(.setting, .row) {
 
 #touches circle {
   stroke: none;
+}
+
+/* The players and the ball at the cursor. */
+#touches .now circle {
+  stroke: var(--ground);
+  stroke-width: 0.4;
+}
+
+#touches [data-view] {
+  cursor: pointer;
+}
+
+#touches circle[data-view]:hover {
+  stroke: var(--text);
+}
+
+/* They would not show on a map of their own color. */
+#touches .chosen circle {
+  stroke: var(--text);
+  stroke-width: 0.6;
+}
+
+#touches text {
+  fill: var(--text);
+  stroke: var(--ground);
+  stroke-width: 0.7;
+  paint-order: stroke;
+  font-size: 2.4px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+/* Not the ones that the user looks at. */
+#touches .others {
+  opacity: 0.45;
 }
 
 /* Nets */
@@ -1121,5 +1214,21 @@ dialog[open] {
   /* It would hide half of the screen. */
   #timeline-card {
     position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 2px;
+  }
+
+  .stage .field {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .nets {
+    gap: 16px;
   }
 }

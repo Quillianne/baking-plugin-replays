@@ -3,11 +3,13 @@
 import {
   FIELD,
   GRID,
+  METRE,
   PATH,
   type Analysis,
   type Happening,
   type Presence,
   type Result,
+  type Side,
   type Spot,
   type TeamFigures,
   type Tick,
@@ -29,7 +31,7 @@ const HIGHLIGHT_AFTER = 75;
 const SAVE_BEFORE = 45;
 
 export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis {
-  const { framesPerSecond } = header;
+  const framesPerSecond = (decoded && rateOf(decoded)) || header.framesPerSecond;
   const frames = header.frames || decoded?.frames || 0;
   const events = decoded && decoded.players.length > 0 ? told(header, decoded) : outlined(header);
   events.push(
@@ -60,6 +62,7 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
         speed: known ? tenth(drive.speeds / drive.seconds) : null,
       };
     }),
+    ...(decoded && { sides: [side(decoded.teams[0]), side(decoded.teams[1])] }),
     teams: decoded && teams(decoded),
     control: decoded && control(decoded, framesPerSecond),
     touches: [],
@@ -67,6 +70,14 @@ export function analyse(header: ReplayHeader, decoded: Decoded | null): Analysis
     complete: decoded !== null,
   };
 }
+
+/** The game often records fewer frames than the header says, such as 22 a second rather than 30. */
+function rateOf({ play, playSeconds }: Decoded): number {
+  const frames = play.reduce((sum, [from, to]) => sum + to - from, 0);
+  return playSeconds > 0 ? Math.round((frames / playSeconds) * 100) / 100 : 0;
+}
+
+const side = (name: string | null): Side => ({ name, color: null });
 
 function teams({ players, ...decoded }: Decoded): [TeamFigures, TeamFigures] {
   const possession = shares(decoded.possession);
@@ -249,7 +260,7 @@ function far(from: Place, track: Float32Array, frame: number): number {
 }
 
 /** The ball, both teams, then each player. */
-function presence({ ball, cars, players, frames }: Decoded, framesPerSecond: number): Presence[] {
+function presence({ ball, cars, speeds, players, frames }: Decoded, framesPerSecond: number): Presence[] {
   const count = (tracks: { track: Float32Array; size: number }[]) => {
     const cells = new Array<number>(GRID.columns * GRID.rows).fill(0);
     for (const { track, size } of tracks) {
@@ -263,12 +274,18 @@ function presence({ ball, cars, players, frames }: Decoded, framesPerSecond: num
     }
     return scaled(cells);
   };
-  const path = (track: Float32Array, size: number) =>
+  /** The first two numbers of a track, at each step of a path. */
+  const steps = (track: Float32Array, size: number) =>
     Array.from({ length: Math.floor((frames / framesPerSecond) * PATH.perSecond) }, (_, step) => {
       const at = Math.round((step / PATH.perSecond) * framesPerSecond) * size;
       const [x = NaN, y = NaN] = track.subarray(at, at + 2);
-      return Number.isNaN(x) || Number.isNaN(y) ? -1 : cellOf(x, y, PATH);
+      return [x, y] as const;
     });
+  const path = (track: Float32Array, size: number) =>
+    steps(track, size).map(([x, y]) => (Number.isNaN(x) || Number.isNaN(y) ? -1 : cellOf(x, y, PATH)));
+  // The field lies on its side.
+  const across = (track: Float32Array) =>
+    steps(track, 2).flatMap(([x, y]) => [Math.round(y / METRE), Math.round(-x / METRE)]);
   const car = (track: Float32Array) => ({ track, size: 3 });
   return [
     { player: "", team: null, cells: count([{ track: ball, size: 6 }]), path: path(ball, 6) },
@@ -280,7 +297,7 @@ function presence({ ball, cars, players, frames }: Decoded, framesPerSecond: num
     // Those who only watch are in the file too.
     ...cars.flatMap((track, index) => {
       const { name = "", team = null } = players[index] ?? {};
-      return team === null ? [] : [{ player: name, team, cells: count([car(track)]), path: path(track, 3) }];
+      return team === null ? [] : [{ player: name, team, cells: count([car(track)]), path: path(track, 3), speeds: across(speeds[index] ?? new Float32Array(frames * 2)) }];
     }),
   ];
 }

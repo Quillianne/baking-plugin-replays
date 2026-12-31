@@ -285,3 +285,13 @@ test("remembers the last matches for the plugins that keep them", () => {
   for (let index = 3; index < 12; index++) one.update(state(match({ key: `M${index}` })), "local");
   assert.equal(one.seen("M2", "local"), null);
 });
+
+test("tells the names and colors that the teams chose, and not the usual ones", () => {
+  const live = new Live("M");
+  const team = (number: number, name: string, primaryColor: string) =>
+    ({ number, name, score: 0, primaryColor, secondaryColor: "#E5E5E5" });
+  live.update(state(match({ teams: [team(1, "Orange", "#C26418"), team(0, "Fournil", "#0B7A55")] })));
+  assert.deepEqual(live.analysis?.sides, [{ name: "Fournil", color: "#0b7a55" }, { name: null, color: null }]);
+  live.update(state(match()));
+  assert.deepEqual(live.analysis?.sides, [{ name: null, color: null }, { name: null, color: null }]);
+});

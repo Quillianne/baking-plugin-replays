@@ -88,7 +88,7 @@
                 "number",
                 "null"
               ],
-              "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+              "description": "The seconds used here are frames of the replay divided by this. It is measured in the whole file, and often lower than what the header says."
             },
             "clock": {
               "type": "array",
@@ -480,6 +480,31 @@
               "minItems": 2,
               "maxItems": 2
             },
+            "sides": {
+              "type": "array",
+              "description": "How each team is shown, blue then orange. The `name` and the `color`, such as `#1873FF`, are null for the usual ones, or when nobody knows them: a replay does not tell the color. Missing from what was kept before.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "color": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "color"
+                ]
+              }
+            },
             "control": {
               "type": [
                 "object",
@@ -536,6 +561,10 @@
                   "path": {
                     "type": "array",
                     "description": "Where the ball or this player was, five times a second since the start: the cell of a finer grid, 160 columns by 108 rows, counted row by row, or -1 when not on the field. Not for a whole team, and missing from what was kept before."
+                  },
+                  "speeds": {
+                    "type": "array",
+                    "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
                   }
                 },
                 "required": [
@@ -760,7 +789,7 @@
       ]
     },
     "settings": {
-      "description": "What the camera does in a replay.",
+      "description": "What the camera does in a replay, and how the page works.",
       "type": "object",
       "properties": {
         "startOnMe": {
@@ -770,6 +799,10 @@
         "viewOfMoment": {
           "type": "boolean",
           "description": "Going to a moment also goes to the view of the player who made it."
+        },
+        "lightField": {
+          "type": "boolean",
+          "description": "The page works out who holds the field in a lighter way."
         },
         "knowsMe": {
           "type": "boolean",
@@ -1107,7 +1140,7 @@
                   "number",
                   "null"
                 ],
-                "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+                "description": "The seconds used here are frames of the replay divided by this. It is measured in the whole file, and often lower than what the header says."
               },
               "events": {
                 "type": "array",
@@ -1492,6 +1525,31 @@
                 "minItems": 2,
                 "maxItems": 2
               },
+              "sides": {
+                "type": "array",
+                "description": "How each team is shown, blue then orange. The `name` and the `color`, such as `#1873FF`, are null for the usual ones, or when nobody knows them: a replay does not tell the color. Missing from what was kept before.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "color"
+                  ]
+                }
+              },
               "control": {
                 "type": [
                   "object",
@@ -1548,6 +1606,10 @@
                     "path": {
                       "type": "array",
                       "description": "Where the ball or this player was, five times a second since the start: the cell of a finer grid, 160 columns by 108 rows, counted row by row, or -1 when not on the field. Not for a whole team, and missing from what was kept before."
+                    },
+                    "speeds": {
+                      "type": "array",
+                      "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
                     }
                   },
                   "required": [
@@ -2560,7 +2622,7 @@
                   "number",
                   "null"
                 ],
-                "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+                "description": "The seconds used here are frames of the replay divided by this. It is measured in the whole file, and often lower than what the header says."
               },
               "events": {
                 "type": "array",
@@ -2945,6 +3007,31 @@
                 "minItems": 2,
                 "maxItems": 2
               },
+              "sides": {
+                "type": "array",
+                "description": "How each team is shown, blue then orange. The `name` and the `color`, such as `#1873FF`, are null for the usual ones, or when nobody knows them: a replay does not tell the color. Missing from what was kept before.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "color"
+                  ]
+                }
+              },
               "control": {
                 "type": [
                   "object",
@@ -3001,6 +3088,10 @@
                     "path": {
                       "type": "array",
                       "description": "Where the ball or this player was, five times a second since the start: the cell of a finer grid, 160 columns by 108 rows, counted row by row, or -1 when not on the field. Not for a whole team, and missing from what was kept before."
+                    },
+                    "speeds": {
+                      "type": "array",
+                      "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
                     }
                   },
                   "required": [
@@ -3152,7 +3243,7 @@
               "number",
               "null"
             ],
-            "description": "The seconds used here are frames of the replay divided by this. The time that the game gives runs ahead of them."
+            "description": "The seconds used here are frames of the replay divided by this. It is measured in the whole file, and often lower than what the header says."
           },
           "events": {
             "type": "array",
@@ -3537,6 +3628,31 @@
             "minItems": 2,
             "maxItems": 2
           },
+          "sides": {
+            "type": "array",
+            "description": "How each team is shown, blue then orange. The `name` and the `color`, such as `#1873FF`, are null for the usual ones, or when nobody knows them: a replay does not tell the color. Missing from what was kept before.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "color"
+              ]
+            }
+          },
           "control": {
             "type": [
               "object",
@@ -3593,6 +3709,10 @@
                 "path": {
                   "type": "array",
                   "description": "Where the ball or this player was, five times a second since the start: the cell of a finer grid, 160 columns by 108 rows, counted row by row, or -1 when not on the field. Not for a whole team, and missing from what was kept before."
+                },
+                "speeds": {
+                  "type": "array",
+                  "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
                 }
               },
               "required": [
@@ -3880,6 +4000,10 @@
           "viewOfMoment": {
             "type": "boolean",
             "description": "Going to a moment also goes to the view of the player who made it."
+          },
+          "lightField": {
+            "type": "boolean",
+            "description": "The page works out who holds the field in a lighter way."
           }
         }
       }

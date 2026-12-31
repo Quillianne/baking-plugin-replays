@@ -438,7 +438,7 @@ const fr: typeof en = {
   kinds: {
     goal: "But",
     save: "Arrêt",
-    shot: "Tir",
+    shot: "Tir cadré",
     crossbar: "Barre",
     demolition: "Démolition",
     highlight: "Temps fort",
@@ -446,9 +446,9 @@ const fr: typeof en = {
     duel: "Duel",
     pass: "Passe",
   },
-  epicSave: "Arrêt épique",
+  epicSave: "Sauvetage miraculeux",
   tell({ kind, player, other, epic }) {
-    const what = epic ? "Arrêt épique" : fr.kinds[kind];
+    const what = epic ? "Sauvetage miraculeux" : fr.kinds[kind];
     const by = player ? `${what} ${of(player)}` : what;
     if (!other) return by;
     const more = { goal: `, passe ${of(other)}`, save: ` sur un tir ${of(other)}` };
@@ -471,7 +471,7 @@ const fr: typeof en = {
   counts: {
     goal: ["un but", "buts"],
     save: ["un arrêt", "arrêts"],
-    shot: ["un tir", "tirs"],
+    shot: ["un tir cadré", "tirs cadrés"],
     crossbar: ["une barre", "barres"],
     demolition: ["une démolition", "démolitions"],
     highlight: ["un temps fort", "temps forts"],

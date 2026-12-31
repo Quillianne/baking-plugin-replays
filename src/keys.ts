@@ -12,7 +12,7 @@ const NAMES = {
 const KINDS: Record<Happening["kind"], { en: string; fr: string }> = {
   goal: { en: "Goal", fr: "But" },
   save: { en: "Save", fr: "Arrêt" },
-  shot: { en: "Shot", fr: "Tir" },
+  shot: { en: "Shot", fr: "Tir cadré" },
   crossbar: { en: "Crossbar", fr: "Barre" },
   demolition: { en: "Demolition", fr: "Démolition" },
   highlight: { en: "Highlight", fr: "Temps fort" },

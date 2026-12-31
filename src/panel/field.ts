@@ -1,7 +1,7 @@
 /** The field from above: who holds it, or where someone or the ball was. */
 
 import { FIELD, PATH, type Analysis, type Presence } from "../contract.ts";
-import { carOf, groundAt, held, type Front, type Ground, type Model } from "../front.ts";
+import { FOLLOW, carOf, groundAt, held, wayOf, type Car, type Front, type Ground } from "../front.ts";
 import { WHOLE, colorOf, drawFront, drawHeat, drawSure, type Period } from "./map.ts";
 import { create, find, teamColor, update } from "./page.ts";
 import { nameOf } from "./sides.ts";
@@ -44,7 +44,8 @@ export function prepareField({ position, isHeld }: Cursor) {
   let presence: Presence[] | null = null;
   let presenceKey = "";
   let requested = false;
-  let model: Model = "full";
+  /** Whether the way of the ball and the speed of the players show. */
+  let moves = false;
   /** Where the front is drawn, and the step of the one that it goes to. */
   let seen: Front | null = null;
   let last: number | null = null;
@@ -53,7 +54,7 @@ export function prepareField({ position, isHeld }: Cursor) {
   /** Goes to a front, at once unless it only follows the match. */
   function moveTo(ground: Ground | null, step: number, follows: boolean): void {
     const line = ground?.line ?? null;
-    const pictures = ground?.sure ? drawSure(ground.sure) : null;
+    const pictures = ground ? drawSure(ground.sure) : null;
     follows &&= last !== null && Math.abs(step - last) <= FOLLOWS && !isCalm.matches;
     last = step;
     cancelAnimationFrame(moving);
@@ -73,6 +74,7 @@ export function prepareField({ position, isHeld }: Cursor) {
   for (const field of document.querySelectorAll(".field")) field.setAttribute("aria-label", text.field);
   find("views").setAttribute("aria-label", text.whatToSee);
   find("periods").setAttribute("aria-label", text.mapTime);
+  find("moves").title = text.showMovesNote;
 
   // Not a click: the browser gives none when the mark was made again before the button is
   // released, as it is while the match goes on.
@@ -147,10 +149,11 @@ export function prepareField({ position, isHeld }: Cursor) {
     const knowsPaths = all.some(({ team, path }) => team !== null && path);
     const now = current(all, knowsPaths);
     showChoices(all, knowsPaths, now);
-    find("map-note").textContent = live ? text.mapLiveNote : now === FRONT ? text.frontNotes[model] : text.heatNote;
+    find("map-note").textContent = live ? text.mapLiveNote : now === FRONT ? text.frontNote : text.heatNote;
     find("heat").hidden = live;
     find("periods").hidden = now === FRONT || !knowsPaths;
     find("shares").hidden = now !== FRONT;
+    find("moves").hidden = !knowsPaths;
 
     const step = Math.ceil((position() ?? 0) * PATH.perSecond);
     const period: Period = !knowsPaths || when === "match"
@@ -163,12 +166,12 @@ export function prepareField({ position, isHeld }: Cursor) {
     }
     const quick = isHeld() && when !== "match";
     const colors = ["--ground", "--blue", "--orange"].map(colorOf);
-    const drawing = [now, ...(now === FRONT ? [model, step] : [...period, quick]), ...colors, presenceKey].join(" ");
+    const drawing = [now, ...(now === FRONT ? [step] : [...period, quick]), ...colors, presenceKey].join(" ");
     const of = all.find((one) => keyOf(one) === now);
     if (!live && drawing !== drawn) {
       if (now === FRONT) {
-        const ground = groundAt(all, step, model);
-        moveTo(ground, step, drawn.startsWith(`${FRONT} ${model} `) && drawn.endsWith(presenceKey));
+        const ground = groundAt(all, step);
+        moveTo(ground, step, drawn.startsWith(`${FRONT} `) && drawn.endsWith(presenceKey));
         showShares(ground && held(ground.line));
       } else if (of) {
         cancelAnimationFrame(moving);
@@ -181,7 +184,7 @@ export function prepareField({ position, isHeld }: Cursor) {
         ? touches
             .filter(([, , team]) => now === EVERY_TOUCH || now === `${team}:`)
             .map(([x, y, team]) => dot(x * 120, y * 82, 0.9, teamColor(team)))
-        : playersAt(all, step, of)),
+        : [...(moves ? [movesAt(all, step)] : []), ...playersAt(all, step, of)]),
     );
   }
 
@@ -192,8 +195,9 @@ export function prepareField({ position, isHeld }: Cursor) {
       find("map-card").hidden = fromReplay && next.presence.length === 0 && next.touches.length === 0;
       draw();
     },
-    use(next: Model): void {
-      model = next;
+    showMoves(next: boolean): void {
+      moves = next;
+      find("moves").setAttribute("aria-pressed", String(next));
       draw();
     },
     /** At most once for each picture on the screen. */
@@ -229,7 +233,7 @@ function showShares(part: number | null): void {
   }
 }
 
-function shape<Name extends "g" | "circle" | "text">(tag: Name, attributes: Record<string, string | number>) {
+function shape<Name extends "g" | "circle" | "text" | "polyline">(tag: Name, attributes: Record<string, string | number>) {
   const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
   return element;
@@ -245,6 +249,47 @@ function dot(x: number, y: number, size: number, color: string): SVGElement {
   return circle;
 }
 
+/** How much larger someone or the ball is at the ceiling than on the ground. */
+const HIGHEST = 1.2;
+const CEILING = 2_044;
+const larger = ({ height = 0 }: Car) => 1 + HIGHEST * Math.min(Math.max(height / CEILING, 0), 1);
+
+/** For how long the way of the ball is drawn, and the part of a second that an arrow of a player stands for. */
+const WAY = 2;
+const ARROW = 0.5;
+/** Of the head of an arrow, and the shortest arrow. */
+const HEAD = 1.3;
+const SHORTEST = 1.5;
+
+/** Where the ball goes in two seconds if nobody touches it, and how fast each player goes. */
+function movesAt(all: Presence[], step: number): SVGElement {
+  const group = shape("g", { class: "moves" });
+  for (const one of all) {
+    const car = carOf(one, step);
+    if (!car) continue;
+    const drawn = (x: number, y: number) => [(x / FIELD.length) * 120, (y / FIELD.width) * 82] as const;
+    const line = (points: (readonly [number, number])[], className: string) =>
+      group.append(shape("polyline", { class: className, points: points.map((at) => at.map((one) => one.toFixed(2)).join()).join(" ") }));
+    if (one.team === null) {
+      line(wayOf(car, Math.round(WAY / FOLLOW.seconds) + 1).map(({ x, y }) => drawn(x, y)), "way");
+      continue;
+    }
+    // From its dot, which is kept inside the field.
+    const [x, y] = [inside(car.x / FIELD.length, 120), inside(car.y / FIELD.width, 82)];
+    const [alongX, alongY] = drawn(car.speed[0] * ARROW, car.speed[1] * ARROW);
+    const length = Math.hypot(alongX, alongY);
+    if (length < SHORTEST) continue;
+    // It starts at the edge of the dot, so that even a slow one shows.
+    const [wayX, wayY] = [alongX / length, alongY / length];
+    const far = 1.7 * larger(car) + length;
+    const end = [x + wayX * far, y + wayY * far] as const;
+    const wing = (side: number) => [end[0] - (wayX + wayY * side * 0.7) * HEAD, end[1] - (wayY - wayX * side * 0.7) * HEAD] as const;
+    line([[x, y], end], one.team === 0 ? "blue" : "orange");
+    line([wing(1), end, wing(-1)], one.team === 0 ? "blue" : "orange");
+  }
+  return group;
+}
+
 /** Everyone at the cursor, with those that the user does not look at behind the others. */
 function playersAt(all: Presence[], step: number, of: Presence | undefined): SVGElement[] {
   const isLooked = (one: Presence) =>
@@ -252,17 +297,18 @@ function playersAt(all: Presence[], step: number, of: Presence | undefined): SVG
   const cars = new Map(all.flatMap((one) => {
     const car = carOf(one, step);
     // Whole, even along a wall.
-    return car ? [[one, [inside(car.x / FIELD.length, 120), inside(car.y / FIELD.width, 82)] as const]] : [];
+    return car ? [[one, [inside(car.x / FIELD.length, 120), inside(car.y / FIELD.width, 82), larger(car)] as const]] : [];
   }));
   /** Under its dot, or above when it would hide someone just below. */
-  const nameOf = (one: Presence, name: string, x: number, y: number) => {
+  const nameOf = (one: Presence, name: string, x: number, y: number, size: number) => {
+    const more = (size - 1) * 1.7;
     const half = name.length * 0.7;
     const hides = [...cars].some(
       ([other, [otherX, otherY]]) => other !== one && Math.abs(otherX - x) < 7 && otherY >= y && otherY - y < 6,
     );
     const element = shape("text", {
       x: Math.min(Math.max(x, half), 120 - half),
-      y: y > 76 || (hides && y > 6) ? y - 2.6 : y + 4.3,
+      y: y > 76 || (hides && y > 6) ? y - 2.6 - more : y + 4.3 + more,
     });
     element.textContent = name;
     return element;
@@ -278,11 +324,11 @@ function playersAt(all: Presence[], step: number, of: Presence | undefined): SVG
     for (const one of all.filter((one) => isLooked(one) === looked)) {
       const place = cars.get(one);
       if (!place) continue;
-      const [x, y] = place;
+      const [x, y, size] = place;
       if (one.team === null) continue;
-      group.append(opens(dot(x, y, 1.7, teamColor(one.team)), one));
+      group.append(opens(dot(x, y, 1.7 * size, teamColor(one.team)), one));
       const short = one.player.length > LONGEST_NAME ? `${one.player.slice(0, LONGEST_NAME - 1)}…` : one.player;
-      names.push(opens(nameOf(one, short, x, y), one));
+      names.push(opens(nameOf(one, short, x, y, size), one));
     }
     // Above every dot.
     group.append(...names);
@@ -292,6 +338,7 @@ function playersAt(all: Presence[], step: number, of: Presence | undefined): SVG
   const [ball, place] = [...cars].find(([one]) => one.team === null) ?? [];
   if (!ball || !place) return groups;
   const group = shape("g", { class: "now ball" });
-  group.append(opens(dot(...place, 1.6, "var(--text)"), ball), opens(dot(...place, 0.5, "var(--ground)"), ball));
+  const [x, y, size] = place;
+  group.append(opens(dot(x, y, 1.6 * size, "var(--text)"), ball), opens(dot(x, y, 0.5 * size, "var(--ground)"), ball));
   return [...groups, group];
 }

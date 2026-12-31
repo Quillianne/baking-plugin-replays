@@ -23,9 +23,10 @@ function decoded(events: Decoded["events"], at: (frame: number) => number[] | nu
   const ball = new Float32Array(FRAMES * 6).fill(NaN);
   for (let frame = 0; frame < FRAMES; frame++) ball.set(at(frame) ?? [], frame * 6);
   const cars = players.map(() => new Float32Array(FRAMES * 3).fill(NaN));
-  const speeds = players.map(() => new Float32Array(FRAMES * 2));
+  const speeds = players.map(() => new Float32Array(FRAMES * 3));
+  const boosts = players.map(() => new Float32Array(FRAMES).fill(NaN));
   return {
-    frames: FRAMES, players, events, ball, cars, speeds, clock: [], playlist: null, teams: [null, null],
+    frames: FRAMES, players, events, ball, cars, speeds, boosts, clock: [], playlist: null, teams: [null, null],
     playSeconds: 100, play: [], possession: [60, 20], territory: [0, 0],
   };
 }
@@ -69,12 +70,22 @@ test("goes by the frames that were really recorded each second", () => {
 test("tells how fast each car goes on a field that lies on its side", () => {
   const whole = decoded([], () => null);
   // To the orange net, then to the right of who faces it.
-  whole.speeds[0]?.set([0, 2_300], 0);
-  whole.speeds[0]?.set([1_040, 0], 6 * 2);
+  whole.speeds[0]?.set([0, 2_300, 0], 0);
+  whole.speeds[0]?.set([1_040, 0, -310], 6 * 3);
   const [ball, team, , player] = analyse(header, whole).presence;
-  assert.deepEqual([ball?.speeds, team?.speeds], [undefined, undefined]);
-  assert.deepEqual(player?.speeds?.slice(0, 4).map((speed) => speed + 0), [23, 0, 0, -10]);
+  assert.deepEqual([team?.speeds, team?.heights, ball?.boosts], [undefined, undefined, undefined]);
+  assert.deepEqual(player?.speeds?.slice(0, 4), [23, 0, 0, -10]);
+  assert.deepEqual(player?.climbs?.slice(0, 3), [0, -3, 0]);
   assert.equal(player?.speeds?.length, (player?.path?.length ?? 0) * 2);
+});
+
+test("tells how high everyone is, and what is left in each tank", () => {
+  const whole = decoded([], (frame) => (frame === 0 ? [0, 0, 93.15, 500, -1_000, 720] : null));
+  whole.cars[0]?.set([0, 0, 17], 6 * 3);
+  whole.boosts[0]?.set([33.3], 6);
+  const [ball, , , player] = analyse(header, whole).presence;
+  assert.deepEqual([ball?.heights?.[0], ball?.climbs?.[0], ball?.speeds?.slice(0, 2)], [9, 7, [-10, -5]]);
+  assert.deepEqual([player?.heights?.slice(0, 3), player?.boosts?.slice(0, 3)], [[0, 2, 0], [-1, 33, -1]]);
 });
 
 test("a save shows where the ball was going, and takes the shot", () => {

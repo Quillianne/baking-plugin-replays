@@ -1,6 +1,6 @@
 {
   "name": "baking.replays",
-  "version": "1.14",
+  "version": "1.15",
   "description": "The replays saved on the PC of the game, and the Analysis page. The functions take the PC of the game, and this plugin asks itself there: another plugin has nothing to do for other PCs, except show the problems.",
   "data": {
     "shown": {
@@ -564,7 +564,19 @@
                   },
                   "speeds": {
                     "type": "array",
-                    "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
+                    "description": "Two whole numbers for each step of the path: how fast the ball or the car of this player goes on that same field, to the right then to the bottom, in metres per second. Not for a whole team, and missing for the ball before 1.15."
+                  },
+                  "heights": {
+                    "type": "array",
+                    "description": "One whole number for each step of the path: how high the ball or the car is, in tenths of a metre. Not for a whole team, and missing before 1.15."
+                  },
+                  "climbs": {
+                    "type": "array",
+                    "description": "One whole number for each step of the path: how fast the ball or the car goes up, in metres per second. Not for a whole team, and missing before 1.15."
+                  },
+                  "boosts": {
+                    "type": "array",
+                    "description": "One whole number for each step of the path of a player: the percentage of their tank, or -1 when nobody knows it. Not for the ball and for a whole team, and missing before 1.15."
                   }
                 },
                 "required": [
@@ -800,9 +812,9 @@
           "type": "boolean",
           "description": "Going to a moment also goes to the view of the player who made it."
         },
-        "lightField": {
+        "showMoves": {
           "type": "boolean",
-          "description": "The page works out who holds the field in a lighter way."
+          "description": "The field shows where the ball goes in two seconds if nobody touches it, and how fast the players go. Missing before 1.15."
         },
         "knowsMe": {
           "type": "boolean",
@@ -1609,7 +1621,19 @@
                     },
                     "speeds": {
                       "type": "array",
-                      "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
+                      "description": "Two whole numbers for each step of the path: how fast the ball or the car of this player goes on that same field, to the right then to the bottom, in metres per second. Not for a whole team, and missing for the ball before 1.15."
+                    },
+                    "heights": {
+                      "type": "array",
+                      "description": "One whole number for each step of the path: how high the ball or the car is, in tenths of a metre. Not for a whole team, and missing before 1.15."
+                    },
+                    "climbs": {
+                      "type": "array",
+                      "description": "One whole number for each step of the path: how fast the ball or the car goes up, in metres per second. Not for a whole team, and missing before 1.15."
+                    },
+                    "boosts": {
+                      "type": "array",
+                      "description": "One whole number for each step of the path of a player: the percentage of their tank, or -1 when nobody knows it. Not for the ball and for a whole team, and missing before 1.15."
                     }
                   },
                   "required": [
@@ -3091,7 +3115,19 @@
                     },
                     "speeds": {
                       "type": "array",
-                      "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
+                      "description": "Two whole numbers for each step of the path: how fast the ball or the car of this player goes on that same field, to the right then to the bottom, in metres per second. Not for a whole team, and missing for the ball before 1.15."
+                    },
+                    "heights": {
+                      "type": "array",
+                      "description": "One whole number for each step of the path: how high the ball or the car is, in tenths of a metre. Not for a whole team, and missing before 1.15."
+                    },
+                    "climbs": {
+                      "type": "array",
+                      "description": "One whole number for each step of the path: how fast the ball or the car goes up, in metres per second. Not for a whole team, and missing before 1.15."
+                    },
+                    "boosts": {
+                      "type": "array",
+                      "description": "One whole number for each step of the path of a player: the percentage of their tank, or -1 when nobody knows it. Not for the ball and for a whole team, and missing before 1.15."
                     }
                   },
                   "required": [
@@ -3712,7 +3748,19 @@
                 },
                 "speeds": {
                   "type": "array",
-                  "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
+                  "description": "Two whole numbers for each step of the path: how fast the ball or the car of this player goes on that same field, to the right then to the bottom, in metres per second. Not for a whole team, and missing for the ball before 1.15."
+                },
+                "heights": {
+                  "type": "array",
+                  "description": "One whole number for each step of the path: how high the ball or the car is, in tenths of a metre. Not for a whole team, and missing before 1.15."
+                },
+                "climbs": {
+                  "type": "array",
+                  "description": "One whole number for each step of the path: how fast the ball or the car goes up, in metres per second. Not for a whole team, and missing before 1.15."
+                },
+                "boosts": {
+                  "type": "array",
+                  "description": "One whole number for each step of the path of a player: the percentage of their tank, or -1 when nobody knows it. Not for the ball and for a whole team, and missing before 1.15."
                 }
               },
               "required": [
@@ -4001,9 +4049,9 @@
             "type": "boolean",
             "description": "Going to a moment also goes to the view of the player who made it."
           },
-          "lightField": {
+          "showMoves": {
             "type": "boolean",
-            "description": "The page works out who holds the field in a lighter way."
+            "description": "The field shows where the ball goes in two seconds if nobody touches it, and how fast the players go. Missing before 1.15."
           }
         }
       }

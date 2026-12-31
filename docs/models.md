@@ -18,45 +18,98 @@ plugin itself, from what boxcars tells of the format.
 
 ## Who holds the field
 
-The full model is the **pitch control** of William Spearman, from football ("Beyond
+This is the **pitch control** of William Spearman, from football ("Beyond
 Expected Goals", 2018). It tells how likely each team is to get a ball that goes to a
 place, from when each player can be there and when the ball is.
 
-- The formula and its values (0.45 s of uncertainty, 4.3 for how fast a player takes the
-  ball) follow the open code of Laurie Shaw,
-  [LaurieOnTracking](https://github.com/Friends-of-Tracking-Data-FoTD/LaurieOnTracking),
-  under the MIT licence. It was written again for this plugin, and keeps the same speed
-  for the ball, 15 m/s. The reaction time of football, 0.7 s, is left out.
-- The lighter model only looks at who can be there first, an idea also from football. See
-  [A New Metric for Pitch Control based on an Intuitive Motion Model](https://www.sfu.ca/~tswartz/papers/pitch_control.pdf),
-  by Lucas Wu and Tim B. Swartz.
+- The formula, and how fast a player takes the ball (4.3), follow the open code of
+  Laurie Shaw, [LaurieOnTracking](https://github.com/Friends-of-Tracking-Data-FoTD/LaurieOnTracking),
+  under the MIT licence. It was written again for this plugin. The reaction time of
+  football, 0.7 s, is left out, and its uncertainty of 0.45 s is 0.05 s here: a car goes
+  where it is expected much more than a person.
+- Where the ball goes by itself is worked out for the next 4 seconds, with
+  [the bounces of smish.dev](https://www.smish.dev/rocket_league/ball_simulation_1) and
+  the shape of the field in [RocketSim](https://github.com/ZealanL/RocketSim) (MIT). A
+  place on its way counts when the ball is there, and at its height. Somebody has to bring
+  it to the others: there it counts on the ground, at 15 m/s as in football.
+- The jumps of a car are also those of RocketSim.
 - How a car speeds up is simplified from
   [the notes of smish.dev](https://www.smish.dev/rocket_league/ground_control), and its
   top speed is in [the values of RLGym](https://rlgym.org/Cheatsheets/game_values).
-- The place and the speed of each car are those of the replay.
+- The place, the speed, the height and the boost of each car are those of the replay.
 
 These parts are our own:
 
-- the time that a car needs to turn;
+- the time that a car needs to turn, to go up to the ball, or to come back to the ground;
+- how fast a car really gets somewhere, with boost then without: see the settings below;
 - far from every player, the ground goes to the team that defends that side, since who
   would be there first says little;
 - the single smooth line, which fits both best;
 - the share of each team, which is the ground on its side of the line.
 
-Boost, height and the way that a car faces do not count.
+The way that a car faces does not count: on real replays, it did not help. When
+boost and height are not in the data, as from a PC with an older version, the model goes by
+what it has.
+
+Since the map is flat, a place can go to a team which looks further from it: the other one
+may be right below the ball, and not able to go that high.
 
 ### How good it is
 
-The settings were chosen on 11 real matches, then tried on 10 others. This is how often
-the team on whose side of the line a place was made the next touch there:
+The settings were chosen on 50 matches between professionals, then tried on 100 others of
+the rest of the season, which had no part in them. This is how often the team that made the
+next touch at a place was the one that the model gave it to, on these 100:
 
-| Before the touch | Halfway line | Lighter model | Full model |
+| Before the touch | Halfway line | Line | Color | Line in 1.18.0 | Color in 1.18.0 |
+| --- | --- | --- | --- | --- | --- |
+| 0.5 s (7,286 touches) | 57.7% | 79.5% | 87.3% | 79.0% | 85.2% |
+| 1 s (6,134) | 57.7% | 74.8% | 80.5% | 74.3% | 76.3% |
+| 2 s (2,949) | 57.4% | 64.0% | 65.2% | 63.3% | 62.9% |
+| All (16,369) | 57.7% | 75.0% | 80.8% | 74.4% | 77.8% |
+
+The version 1.18.0 had no boost, no height and no way of the ball. The color is better by
+2.9 points (from 2.4 to 3.4 with 95% confidence). The line may not be (+0.6, from -0.1 to
+1.1): it has no room for a small place that a team holds behind the other.
+
+On 20 matches of ordinary players (2,118 touches), the color goes from 76.3% to 77.0% and
+the line from 72.1% to 73.7%, which is too few touches to be sure of either.
+
+Each part was also tried alone and with another, with its own settings from the same 50
+matches. The time is the median for one map of 3 against 3 on the same computer, only to
+compare them. All but the first and the last look at 80 by 55 cells:
+
+| What counts | Color | Line | Time |
 | --- | --- | --- | --- |
-| 0.5 s (981 touches) | 54.7% | 79.5% | 81.5% |
-| 1 s (873) | 53.8% | 74.8% | 76.7% |
-| 2 s (570) | 50.9% | 56.5% | 56.7% |
+| Only who comes first, the lighter model of 1.18.0 | 74.0% | 74.0% | 1.0 ms |
+| 1.18.0 | 77.8% | 74.4% | 7.0 ms |
+| 1.18.0 with new settings | 78.6% | 76.1% | 5.4 ms |
+| Boost | 79.0% | 76.8% | 5.9 ms |
+| Way of the ball | 79.9% | 77.4% | 7.0 ms |
+| Height | 79.4% | 73.8% | 7.5 ms |
+| Boost, way of the ball | 80.2% | 77.5% | 7.8 ms |
+| Boost, height | 79.9% | 74.5% | 9.0 ms |
+| Way of the ball, height | 80.6% | 74.7% | 7.1 ms |
+| All three | 81.1% | 75.3% | 8.0 ms |
+| **All three, on 40 by 28 cells: the one of this plugin** | 80.8% | 75.0% | 2.0 ms |
 
-It says who holds the field now, and little about two seconds later.
+Height helps the color and not the line: it makes small places around the way of the ball,
+which one line cannot follow.
+
+It says who holds the field now, and less about two seconds later.
+
+### The settings
+
+| Setting | Value |
+| --- | --- |
+| Uncertainty | 0.05 s |
+| How fast a car that is there takes the ball | 4.3 per second, as in football |
+| Push and top speed, with boost | 28 m/s², 23 m/s |
+| The same without boost | 11 m/s², 20 m/s |
+| Turning | 0.25 s per radian |
+| Boost that lifts a car | 5.5 m/s² |
+
+These are the ones that told the best who touches the ball next, not those of the engine of
+the game: a player also dodges, and picks boost up on the way.
 
 ## Our own rules
 

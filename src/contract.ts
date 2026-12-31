@@ -171,8 +171,8 @@ export interface Settings {
   startOnMe: boolean;
   /** Going to a moment also goes to the view of the player who made it. */
   viewOfMoment: boolean;
-  /** The page works out who holds the field in a lighter way. */
-  lightField: boolean;
+  /** The field shows where the ball goes in two seconds, and how fast the players go. */
+  showMoves: boolean;
 }
 
 export type DownloadProblem =
@@ -254,10 +254,16 @@ export interface Presence {
    */
   path?: number[];
   /**
-   * For each step of the path of a player, how fast their car goes on that same field: to
+   * For each step of the path, how fast the ball or the car goes on that same field: to
    * the right, then to the bottom, in metres per second. From the replay itself.
    */
   speeds?: number[];
+  /** For each step of the path, how high it is, in tenths of a metre. */
+  heights?: number[];
+  /** For each step of the path, how fast it goes up, in metres per second. */
+  climbs?: number[];
+  /** For each step of the path of a player, the percentage of their tank, or -1 when nobody knows it. */
+  boosts?: number[];
 }
 
 /**

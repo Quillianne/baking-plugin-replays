@@ -260,7 +260,7 @@ function far(from: Place, track: Float32Array, frame: number): number {
 }
 
 /** The ball, both teams, then each player. */
-function presence({ ball, cars, speeds, players, frames }: Decoded, framesPerSecond: number): Presence[] {
+function presence({ ball, cars, speeds, boosts, players, frames }: Decoded, framesPerSecond: number): Presence[] {
   const count = (tracks: { track: Float32Array; size: number }[]) => {
     const cells = new Array<number>(GRID.columns * GRID.rows).fill(0);
     for (const { track, size } of tracks) {
@@ -274,21 +274,31 @@ function presence({ ball, cars, speeds, players, frames }: Decoded, framesPerSec
     }
     return scaled(cells);
   };
-  /** The first two numbers of a track, at each step of a path. */
-  const steps = (track: Float32Array, size: number) =>
+  /** Three numbers of a track, at each step of a path. The first of them is at `from`. */
+  const steps = (track: Float32Array, size: number, from = 0) =>
     Array.from({ length: Math.floor((frames / framesPerSecond) * PATH.perSecond) }, (_, step) => {
-      const at = Math.round((step / PATH.perSecond) * framesPerSecond) * size;
-      const [x = NaN, y = NaN] = track.subarray(at, at + 2);
-      return [x, y] as const;
+      const at = Math.round((step / PATH.perSecond) * framesPerSecond) * size + from;
+      const [x = NaN, y = NaN, z = NaN] = track.subarray(at, at + 3);
+      return [x, y, z] as const;
     });
-  const path = (track: Float32Array, size: number) =>
-    steps(track, size).map(([x, y]) => (Number.isNaN(x) || Number.isNaN(y) ? -1 : cellOf(x, y, PATH)));
-  // The field lies on its side.
-  const across = (track: Float32Array) =>
-    steps(track, 2).flatMap(([x, y]) => [Math.round(y / METRE), Math.round(-x / METRE)]);
+  /** Whole, and zero when it is not on the field. */
+  const whole = (value: number, unit: number) => Math.round(value / unit) || 0;
+  /** Where it is and how fast it goes. The field lies on its side. */
+  const moves = (track: Float32Array, size: number, speeds = track, from = 0) => {
+    const places = steps(track, size);
+    const ways = steps(speeds, size, from);
+    return {
+      path: places.map(([x, y]) => (Number.isNaN(x) || Number.isNaN(y) ? -1 : cellOf(x, y, PATH))),
+      speeds: ways.flatMap(([x, y]) => [whole(y, METRE), whole(-x, METRE)]),
+      heights: places.map(([, , z]) => whole(z, METRE / 10)),
+      climbs: ways.map(([, , z]) => whole(z, METRE)),
+    };
+  };
+  const tank = (track: Float32Array) =>
+    steps(track, 1).map(([left]) => (Number.isNaN(left) ? -1 : Math.round(left)));
   const car = (track: Float32Array) => ({ track, size: 3 });
   return [
-    { player: "", team: null, cells: count([{ track: ball, size: 6 }]), path: path(ball, 6) },
+    { player: "", team: null, cells: count([{ track: ball, size: 6 }]), ...moves(ball, 6, ball, 3) },
     ...[0, 1].map((team) => ({
       player: "",
       team,
@@ -297,7 +307,9 @@ function presence({ ball, cars, speeds, players, frames }: Decoded, framesPerSec
     // Those who only watch are in the file too.
     ...cars.flatMap((track, index) => {
       const { name = "", team = null } = players[index] ?? {};
-      return team === null ? [] : [{ player: name, team, cells: count([car(track)]), path: path(track, 3), speeds: across(speeds[index] ?? new Float32Array(frames * 2)) }];
+      if (team === null) return [];
+      const boost = tank(boosts[index] ?? new Float32Array());
+      return [{ player: name, team, cells: count([car(track)]), ...moves(track, 3, speeds[index] ?? new Float32Array()), boosts: boost }];
     }),
   ];
 }

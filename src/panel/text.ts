@@ -1,7 +1,6 @@
 /** The words of the page, in the language of the app. */
 
 import type { Happening, Kind, Play, Shown, Tag } from "../contract.ts";
-import type { Model } from "../front.ts";
 import type { Told } from "../moments.ts";
 
 type Counts = Record<Kind, [one: string, several: string]>;
@@ -177,12 +176,9 @@ const en = {
   ball: "Ball",
   everyone: "Every touch",
   possessionOfField: "Field possession",
-  frontNotes: {
-    full: "The stronger the color, the more likely that team is to get a ball played there. On the line, both are even.",
-    light: "Around the players, each place goes to the team that can be there first. Far from them, to the team that defends that side.",
-  } satisfies Record<Model, string>,
-  lightField: "Lighter field possession",
-  lightFieldNote: "Less work for this PC. The line hardly changes, but the color no longer fades where both teams are even.",
+  frontNote: "The stronger the color, the more likely that team is to get a ball played there. On the line, both are even.",
+  showMoves: "Way of the ball and speeds",
+  showMovesNote: "Dashes: where the ball goes in two seconds if nobody touches it. Arrows: how far each player goes in half a second.",
   heatNote: "The stronger the color, the longer the time spent there. The players are where they were at the cursor.",
   goalOf: (team: string) => `Goal: ${team}`,
   whatToSee: "What the field shows",
@@ -411,12 +407,9 @@ const fr: typeof en = {
   ball: "Ballon",
   everyone: "Toutes les touches",
   possessionOfField: "Possession du terrain",
-  frontNotes: {
-    full: "Plus la couleur est forte, plus cette équipe a de chances d’avoir un ballon joué à cet endroit. Sur la ligne, c’est à égalité.",
-    light: "Autour des joueurs, chaque endroit revient à l’équipe qui peut y être la première. Loin d’eux, à celle qui défend ce côté.",
-  },
-  lightField: "Possession du terrain allégée",
-  lightFieldNote: "Moins de calcul pour ce PC. La ligne change à peine, mais la couleur ne s’efface plus là où les équipes sont à égalité.",
+  frontNote: "Plus la couleur est forte, plus cette équipe a de chances d’avoir un ballon joué à cet endroit. Sur la ligne, c’est à égalité.",
+  showMoves: "Trajectoire et vitesses",
+  showMovesNote: "Tirets : où va le ballon en deux secondes si personne ne le touche. Flèches : le chemin de chaque joueur en une demi-seconde.",
   heatNote: "Plus la couleur est marquée, plus le temps passé à cet endroit est long. Les joueurs sont à leur place à l’instant du curseur.",
   goalOf: (team) => `Cage : ${team}`,
   whatToSee: "Ce que montre le terrain",

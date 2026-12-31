@@ -42,8 +42,11 @@ pub struct Decoded {
     pub ball: Vec<[f32; 6]>,
     /// For each player, their place at each frame.
     pub cars: Vec<Vec<[f32; 3]>>,
-    /// For each player then each frame, the speed of their car, without its height.
-    pub speeds: Vec<Vec<[f32; 2]>>,
+    /// For each player then each frame, the speed of their car.
+    pub speeds: Vec<Vec<[f32; 3]>>,
+    /// For each player then each frame, what is left in their tank. Not a number when
+    /// nothing told it.
+    pub boosts: Vec<Vec<f32>>,
 }
 
 /// The part of a car that boosts.
@@ -51,6 +54,8 @@ pub struct Decoded {
 struct Tank {
     car: Option<i32>,
     left: f32,
+    /// The game told what is left. The other parts of a car never do.
+    told: bool,
     /// Odd while it works.
     active: u8,
 }
@@ -167,7 +172,8 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut events = Vec::new();
     let mut ball_track = Vec::with_capacity(network.frames.len());
     let mut car_tracks: Vec<Vec<[f32; 3]>> = Vec::new();
-    let mut speed_tracks: Vec<Vec<[f32; 2]>> = Vec::new();
+    let mut speed_tracks: Vec<Vec<[f32; 3]>> = Vec::new();
+    let mut boost_tracks: Vec<Vec<f32>> = Vec::new();
 
     // Demolished cars. The game leaves them where they were, and gives a new one.
     let mut wrecks = HashSet::new();
@@ -297,6 +303,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
                 burn(tank, missed);
             }
             tank.left = left;
+            tank.told = true;
         }
         for update in &frame.updated_actors {
             let (id, object) = (update.actor_id.0, update.object_id.0);
@@ -387,15 +394,24 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         for track in &mut car_tracks {
             track.push(NOWHERE);
         }
-        speed_tracks.resize_with(players.known.len(), || vec![[0.0; 2]; at]);
+        speed_tracks.resize_with(players.known.len(), || vec![[0.0; 3]; at]);
         for track in &mut speed_tracks {
-            track.push([0.0; 2]);
+            track.push([0.0; 3]);
+        }
+        boost_tracks.resize_with(players.known.len(), || vec![f32::NAN; at]);
+        for track in &mut boost_tracks {
+            track.push(f32::NAN);
+        }
+        for tank in tanks.values().filter(|tank| tank.told) {
+            if let Some(player) = tank.car.and_then(driver) {
+                boost_tracks[player][at] = tank.left / FULL_TANK * 100.0;
+            }
         }
         for (car, place) in &places {
             if let Some(player) = driver(*car) {
                 let [x, y, z] = speeds.get(car).copied().unwrap_or_default();
                 car_tracks[player][at] = *place;
-                speed_tracks[player][at] = [x, y];
+                speed_tracks[player][at] = [x, y, z];
                 if in_play {
                     drives[player].seconds += frame.delta;
                     drives[player].speeds += (x * x + y * y + z * z).sqrt() * KMH * frame.delta;
@@ -442,6 +458,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         ball: ball_track,
         cars: car_tracks,
         speeds: speed_tracks,
+        boosts: boost_tracks,
     })
 }
 
@@ -466,6 +483,7 @@ pub unsafe extern "C" fn run(file: *const u8, size: usize) -> *const u8 {
             let mut numbers: Vec<f32> = found.ball.into_iter().flatten().collect();
             numbers.extend(found.cars.into_iter().flatten().flatten());
             numbers.extend(found.speeds.into_iter().flatten().flatten());
+            numbers.extend(found.boosts.into_iter().flatten());
             (found.story, numbers)
         }
         Err(error) => (json!({ "error": error }), Vec::new()),

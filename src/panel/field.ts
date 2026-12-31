@@ -1,7 +1,7 @@
 /** The field from above: who holds it, or where someone or the ball was. */
 
 import { FIELD, PATH, type Analysis, type Presence } from "../contract.ts";
-import { carOf, groundAt, held, type Front, type Ground, type Model } from "../front.ts";
+import { FOLLOW, carOf, groundAt, held, wayOf, type Front, type Ground, type Model } from "../front.ts";
 import { WHOLE, colorOf, drawFront, drawHeat, drawSure, type Period } from "./map.ts";
 import { create, find, teamColor, update } from "./page.ts";
 import { nameOf } from "./sides.ts";
@@ -181,7 +181,7 @@ export function prepareField({ position, isHeld }: Cursor) {
         ? touches
             .filter(([, , team]) => now === EVERY_TOUCH || now === `${team}:`)
             .map(([x, y, team]) => dot(x * 120, y * 82, 0.9, teamColor(team)))
-        : playersAt(all, step, of)),
+        : [...(now === FRONT && model === "full" ? wayAt(all, step) : []), ...playersAt(all, step, of)]),
     );
   }
 
@@ -229,7 +229,7 @@ function showShares(part: number | null): void {
   }
 }
 
-function shape<Name extends "g" | "circle" | "text">(tag: Name, attributes: Record<string, string | number>) {
+function shape<Name extends "g" | "circle" | "text" | "polyline">(tag: Name, attributes: Record<string, string | number>) {
   const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
   return element;
@@ -243,6 +243,28 @@ function dot(x: number, y: number, size: number, color: string): SVGElement {
   const circle = shape("circle", { cx: x, cy: y, r: size });
   circle.style.fill = color;
   return circle;
+}
+
+/** For how long the way of the ball is drawn, and how often it has a mark, in seconds. */
+const WAY = { seconds: 2, mark: 0.5 };
+/** What each unit of height adds to a mark. */
+const HIGHER = 1 / 1_000;
+
+/** Where the ball goes if nobody touches it, with larger marks where it is higher. */
+function wayAt(all: Presence[], step: number): SVGElement[] {
+  const ball = all.find(({ team }) => team === null);
+  const now = ball && carOf(ball, step);
+  if (!now) return [];
+  const places = wayOf(now, Math.round(WAY.seconds / FOLLOW.seconds) + 1)
+    .map(({ x, y, up }) => ({ x: (x / FIELD.length) * 120, y: (y / FIELD.width) * 82, up }));
+  const group = shape("g", { class: "way" });
+  group.append(shape("polyline", { points: places.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ") }));
+  const every = Math.round(WAY.mark / FOLLOW.seconds);
+  for (let at = every; at < places.length; at += every) {
+    const { x = 0, y = 0, up = 0 } = places[at] ?? {};
+    group.append(shape("circle", { cx: x, cy: y, r: 0.4 + up * HIGHER }));
+  }
+  return [group];
 }
 
 /** Everyone at the cursor, with those that the user does not look at behind the others. */

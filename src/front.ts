@@ -119,7 +119,7 @@ export function chance(blue: number[], orange: number[], ball: number): number {
 
 /** For how long the ball is followed, and how often. */
 const FOLLOWED = 81;
-const FOLLOW = { every: 3, seconds: 0.05 };
+export const FOLLOW = { every: 3, seconds: 0.05 };
 
 /** Where the ball goes by itself, on the field that lies on its side. Only itself when its height is not known. */
 export function wayOf({ x, y, speed, height, climb = 0 }: Car, count = FOLLOWED): { x: number; y: number; up: number }[] {

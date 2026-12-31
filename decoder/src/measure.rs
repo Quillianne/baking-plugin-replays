@@ -39,7 +39,7 @@ pub fn measure(file: &[u8]) -> Result<Value, String> {
         .parse()
         .map_err(|error| error.to_string())?;
     let modules = OF_PLAYERS.into_iter().chain(["core", "kickoff"]);
-    let modules = modules.chain(GOALS.map(|(module, _)| module));
+    let modules = modules.chain(GOALS.map(|(module, _)| module)).chain(["touch"]);
     let found = StatsCollector::with_builtin_module_names(modules)
         .and_then(|collector| collector.get_stats(&replay))
         .map_err(|error| format!("{:?}", error.variant))?;
@@ -121,9 +121,21 @@ pub fn measure(file: &[u8]) -> Result<Value, String> {
         .chain(passes)
         .filter(|play| play["frame"].is_u64())
         .collect();
+    let touches: Vec<_> = events("touch")
+        .filter_map(|touch| {
+            let team = i32::from(!touch["is_team_0"].as_bool()?);
+            Some(json!([touch["frame"].as_u64()?, team]))
+        })
+        .collect();
     let chances = SIDES.map(|side| &modules["expected_goals"][side]);
     let expected = is_known(chances[0]).then(|| chances.map(|team| hundredth(&team["xg"])));
-    Ok(json!({ "players": players, "goals": goals, "plays": plays, "expected": expected }))
+    Ok(json!({
+        "players": players,
+        "goals": goals,
+        "plays": plays,
+        "expected": expected,
+        "touches": touches,
+    }))
 }
 
 /// The model only knows matches of two against two, and says nothing of others.

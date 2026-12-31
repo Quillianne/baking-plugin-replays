@@ -1,10 +1,13 @@
 /** The teams side by side. */
 
-import type { Analysis, Control, Measures, Play } from "../contract.ts";
+import type { Analysis, Measures, Play } from "../contract.ts";
 import { create, update } from "./page.ts";
 import { language, text } from "./text.ts";
 
 type Pair = [blue: number, orange: number];
+
+/** From this part on, a bar has room for the word. */
+const WORDY = 0.26;
 
 const whole = (value: number) => Math.round(value).toLocaleString(language);
 const percent = (value: number) => `${Math.round(value * 100)} %`;
@@ -13,7 +16,7 @@ const tenth = (value: number) =>
   value.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function showTeams(rows: HTMLElement, note: HTMLElement, analysis: Analysis, isReplay: boolean): boolean {
-  const { teams, control, plays, players, expected, fieldHeld, measuring = false } = analysis;
+  const { teams, neutral = null, plays, players, expected, fieldHeld, measuring = false } = analysis;
   const pair = (of: "boost" | "speed" | "possession" | "territory"): Pair | null => {
     const [blue, orange] = [teams?.[0][of] ?? null, teams?.[1][of] ?? null];
     return blue === null || orange === null ? null : [blue, orange];
@@ -31,8 +34,8 @@ export function showTeams(rows: HTMLElement, note: HTMLElement, analysis: Analys
   };
   const pending = measuring ? "pending" : null;
   const all: [name: string, values: Pair | "pending" | null, write: (value: number) => string][] = [
-    // Better than the estimate, and never beside it: they are not the same thing.
-    [text.possession, control ? null : pair("possession"), percent],
+    // Another PC with an older version goes by the last touch alone, and tells no neutral part.
+    [text.possession, neutral === null ? pending : pair("possession"), percent],
     // Not for the maps of another shape, nor from another PC with an older version.
     [text.fieldHeld, fieldHeld ?? (measuring && analysis.presence.length ? "pending" : null), percent],
     [text.territory, pair("territory"), percent],
@@ -45,9 +48,8 @@ export function showTeams(rows: HTMLElement, note: HTMLElement, analysis: Analys
     [text.teamSpeed, pair("speed") ?? pending, speed],
   ];
   const shown = all.filter(([, values]) => values !== null);
-  update(rows, [control, shown], () => [
-    ...(control ? [controlRow(control)] : []),
-    ...shown.map(([name, values, write]) => {
+  update(rows, [neutral, shown], () =>
+    shown.map(([name, values, write]) => {
       const row = create("div");
       const bar = create("dd", "bar");
       bar.ariaHidden = "true";
@@ -58,38 +60,28 @@ export function showTeams(rows: HTMLElement, note: HTMLElement, analysis: Analys
       }
       const [blue, orange] = values;
       const part = create("div");
-      part.style.width = `${blue + orange === 0 ? 50 : (blue / (blue + orange)) * 100}%`;
+      const between = name === text.possession ? (neutral ?? 0) : 0;
+      part.style.width = `${(blue + orange === 0 ? 0.5 : blue / (blue + orange)) * (1 - between) * 100}%`;
       bar.append(part);
+      if (between > 0) {
+        // The word has no room in a small part, and the note tells it too.
+        const label = between < WORDY ? percent(between) : `${text.neutral} ${percent(between)}`;
+        const middle = create("div", "neutral", label);
+        middle.style.width = `${between * 100}%`;
+        bar.append(middle);
+      }
       // Both parts of a whole add up to 100 once rounded.
       const left = write === percent ? 1 - Math.round(blue * 100) / 100 : orange;
       row.append(create("dt", "", name), create("dd", "blue", write(blue)), bar, create("dd", "orange", write(left)));
       return row;
     }),
-  ]);
+  );
   note.textContent = [
     measuring ? text.measuringNote : pair("boost") || isReplay ? text.boostNote : text.playingNote,
-    control
-      ? text.controlNote(percent(control.contested), percent(control.free))
-      : isReplay
-        ? text.possessionNote
-        : text.estimateNote,
+    neutral === null ? "" : text.possessionNote,
+    isReplay ? "" : text.estimateNote,
     fieldHeld ? text.fieldHeldNote : "",
     expected ? text.expectedNote : "",
   ].join(" ");
-  return control != null || shown.length > 0;
-}
-
-function controlRow({ blue, orange }: Control): HTMLElement {
-  const row = create("div");
-  const name = create("dt", "", text.control);
-  const bar = create("dd", "bar");
-  const [ofBlue, neutral] = [create("div"), create("div", "neutral")];
-  ofBlue.style.width = `${blue * 100}%`;
-  // What is left once both are rounded, so that they add up.
-  const rest = 100 - Math.round(blue * 100) - Math.round(orange * 100);
-  neutral.style.width = `${(1 - blue - orange) * 100}%`;
-  neutral.textContent = `${text.neutral} ${rest} %`;
-  bar.append(ofBlue, neutral);
-  row.append(name, create("dd", "blue", percent(blue)), bar, create("dd", "orange", percent(orange)));
-  return row;
+  return shown.length > 0;
 }

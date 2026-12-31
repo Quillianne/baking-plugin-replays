@@ -129,8 +129,6 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     // Older files have the first one, newer files the second.
     let old_boost = object("TAGame.CarComponent_Boost_TA:ReplicatedBoostAmount");
     let new_boost = object("TAGame.CarComponent_Boost_TA:ReplicatedBoost");
-    let hit_team = object("TAGame.Ball_TA:HitTeamNum");
-    let was_hit = object("TAGame.GameEvent_Soccar_TA:bBallHasBeenHit");
     let phase = object("TAGame.GameEvent_TA:ReplicatedStateName");
     let clock_left = object("TAGame.GameEvent_Soccar_TA:SecondsRemaining");
     let clock_over = object("TAGame.GameEvent_Soccar_TA:bOverTime");
@@ -159,11 +157,8 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut drives: Vec<Drive> = Vec::new();
     // Neither during a countdown, nor between a goal and the next kick-off.
     let mut in_play = false;
-    let mut hit = false;
-    let mut last_team: Option<usize> = None;
     let mut play_seconds = 0.0;
     let mut play: Vec<[usize; 2]> = Vec::new();
-    let mut possession = [0.0_f32; 2];
     let mut territory = [0.0_f32; 2];
     // What the clock of the match shows, each time that it changes.
     let mut clock: Option<i32> = None;
@@ -278,20 +273,9 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
                     tanks.entry(id).or_default().car = Some(car.actor.0);
                     continue;
                 }
-                Attribute::Byte(team) if object == hit_team => {
-                    last_team = Some(usize::from(*team)).filter(|team| *team < 2);
-                    continue;
-                }
-                Attribute::Boolean(value) if object == was_hit => {
-                    hit = *value;
-                    continue;
-                }
                 Attribute::Int(name) if object == phase => {
                     let name = replay.names.get(*name as usize);
-                    let now = name.is_some_and(|name| name == "Active");
-                    // The team that scored keeps nothing.
-                    hit &= now;
-                    in_play = now;
+                    in_play = name.is_some_and(|name| name == "Active");
                     continue;
                 }
                 _ => continue,
@@ -380,9 +364,6 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
                 Some([_, end]) if *end == at => *end = at + 1,
                 _ => play.push([at, at + 1]),
             }
-            if let (true, Some(team)) = (hit, last_team) {
-                possession[team] += frame.delta;
-            }
             // The blue team defends the negative side.
             let y = ball_state[1];
             if y != 0.0 && !y.is_nan() {
@@ -452,7 +433,6 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
             "clock": ticks,
             "playSeconds": play_seconds,
             "play": play,
-            "possession": possession,
             "territory": territory,
         }),
         ball: ball_track,

@@ -42,6 +42,8 @@ pub struct Decoded {
     pub ball: Vec<[f32; 6]>,
     /// For each player, their place at each frame.
     pub cars: Vec<Vec<[f32; 3]>>,
+    /// For each player then each frame, the speed of their car, without its height.
+    pub speeds: Vec<Vec<[f32; 2]>>,
 }
 
 /// The part of a car that boosts.
@@ -148,7 +150,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut playlist: Option<i32> = None;
     let mut demolitions: HashMap<(i32, i32), usize> = HashMap::new();
     let mut tanks: HashMap<i32, Tank> = HashMap::new();
-    let mut speeds: HashMap<i32, f32> = HashMap::new();
+    let mut speeds: HashMap<i32, [f32; 3]> = HashMap::new();
     let mut drives: Vec<Drive> = Vec::new();
     // Neither during a countdown, nor between a goal and the next kick-off.
     let mut in_play = false;
@@ -165,6 +167,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
     let mut events = Vec::new();
     let mut ball_track = Vec::with_capacity(network.frames.len());
     let mut car_tracks: Vec<Vec<[f32; 3]>> = Vec::new();
+    let mut speed_tracks: Vec<Vec<[f32; 2]>> = Vec::new();
 
     // Demolished cars. The game leaves them where they were, and gives a new one.
     let mut wrecks = HashSet::new();
@@ -333,8 +336,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
                         ball_state[3..].copy_from_slice(&speed);
                     } else {
                         places.insert(id, place);
-                        let [x, y, z] = speed;
-                        speeds.insert(id, (x * x + y * y + z * z).sqrt() * KMH);
+                        speeds.insert(id, speed);
                     }
                     None
                 }
@@ -385,12 +387,18 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         for track in &mut car_tracks {
             track.push(NOWHERE);
         }
+        speed_tracks.resize_with(players.known.len(), || vec![[0.0; 2]; at]);
+        for track in &mut speed_tracks {
+            track.push([0.0; 2]);
+        }
         for (car, place) in &places {
             if let Some(player) = driver(*car) {
+                let [x, y, z] = speeds.get(car).copied().unwrap_or_default();
                 car_tracks[player][at] = *place;
+                speed_tracks[player][at] = [x, y];
                 if in_play {
                     drives[player].seconds += frame.delta;
-                    drives[player].speeds += speeds.get(car).unwrap_or(&0.0) * frame.delta;
+                    drives[player].speeds += (x * x + y * y + z * z).sqrt() * KMH * frame.delta;
                 }
             }
         }
@@ -433,6 +441,7 @@ pub fn decode(file: &[u8]) -> Result<Decoded, String> {
         }),
         ball: ball_track,
         cars: car_tracks,
+        speeds: speed_tracks,
     })
 }
 
@@ -456,6 +465,7 @@ pub unsafe extern "C" fn run(file: *const u8, size: usize) -> *const u8 {
         Ok(found) => {
             let mut numbers: Vec<f32> = found.ball.into_iter().flatten().collect();
             numbers.extend(found.cars.into_iter().flatten().flatten());
+            numbers.extend(found.speeds.into_iter().flatten().flatten());
             (found.story, numbers)
         }
         Err(error) => (json!({ "error": error }), Vec::new()),

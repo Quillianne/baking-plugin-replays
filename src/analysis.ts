@@ -3,6 +3,7 @@
 import {
   FIELD,
   GRID,
+  METRE,
   PATH,
   type Analysis,
   type Happening,
@@ -259,7 +260,7 @@ function far(from: Place, track: Float32Array, frame: number): number {
 }
 
 /** The ball, both teams, then each player. */
-function presence({ ball, cars, players, frames }: Decoded, framesPerSecond: number): Presence[] {
+function presence({ ball, cars, speeds, players, frames }: Decoded, framesPerSecond: number): Presence[] {
   const count = (tracks: { track: Float32Array; size: number }[]) => {
     const cells = new Array<number>(GRID.columns * GRID.rows).fill(0);
     for (const { track, size } of tracks) {
@@ -273,12 +274,18 @@ function presence({ ball, cars, players, frames }: Decoded, framesPerSecond: num
     }
     return scaled(cells);
   };
-  const path = (track: Float32Array, size: number) =>
+  /** The first two numbers of a track, at each step of a path. */
+  const steps = (track: Float32Array, size: number) =>
     Array.from({ length: Math.floor((frames / framesPerSecond) * PATH.perSecond) }, (_, step) => {
       const at = Math.round((step / PATH.perSecond) * framesPerSecond) * size;
       const [x = NaN, y = NaN] = track.subarray(at, at + 2);
-      return Number.isNaN(x) || Number.isNaN(y) ? -1 : cellOf(x, y, PATH);
+      return [x, y] as const;
     });
+  const path = (track: Float32Array, size: number) =>
+    steps(track, size).map(([x, y]) => (Number.isNaN(x) || Number.isNaN(y) ? -1 : cellOf(x, y, PATH)));
+  // The field lies on its side.
+  const across = (track: Float32Array) =>
+    steps(track, 2).flatMap(([x, y]) => [Math.round(y / METRE), Math.round(-x / METRE)]);
   const car = (track: Float32Array) => ({ track, size: 3 });
   return [
     { player: "", team: null, cells: count([{ track: ball, size: 6 }]), path: path(ball, 6) },
@@ -290,7 +297,7 @@ function presence({ ball, cars, players, frames }: Decoded, framesPerSecond: num
     // Those who only watch are in the file too.
     ...cars.flatMap((track, index) => {
       const { name = "", team = null } = players[index] ?? {};
-      return team === null ? [] : [{ player: name, team, cells: count([car(track)]), path: path(track, 3) }];
+      return team === null ? [] : [{ player: name, team, cells: count([car(track)]), path: path(track, 3), speeds: across(speeds[index] ?? new Float32Array(frames * 2)) }];
     }),
   ];
 }

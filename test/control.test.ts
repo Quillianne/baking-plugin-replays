@@ -11,7 +11,7 @@ function decoded(frames: number, at: (frame: number) => [number, number], play: 
   const players = [0, 1].map((team) => ({ name: `${team}`, team, boost: 0, seconds: 0, speeds: 0, demolitions: null, touches: null }));
   return {
     frames, players, events: [], clock: [], playlist: null, teams: [null, null], playSeconds: 0, play, possession: [0, 0], territory: [0, 0],
-    ball: new Float32Array(frames * 6), cars,
+    ball: new Float32Array(frames * 6), cars, speeds: [],
   };
 }
 

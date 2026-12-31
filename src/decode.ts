@@ -35,10 +35,12 @@ export interface Decoded {
   ball: Float32Array;
   /** For each player, three numbers for each frame. Not a number when they have no car. */
   cars: Float32Array[];
+  /** For each player, two numbers for each frame: how fast their car goes along `x` and `y`. */
+  speeds: Float32Array[];
 }
 
 export async function decode(module: WebAssembly.Module, file: Uint8Array): Promise<Decoded> {
-  const { story, memory, numbers } = await tell<Omit<Decoded, "ball" | "cars">>(module, "run", file);
+  const { story, memory, numbers } = await tell<Omit<Decoded, "ball" | "cars" | "speeds">>(module, "run", file);
   const { frames, players } = story;
   const take = (at: number, length: number) =>
     new Float32Array(memory.buffer.slice(numbers + at * 4, numbers + (at + length) * 4));
@@ -46,5 +48,6 @@ export async function decode(module: WebAssembly.Module, file: Uint8Array): Prom
     ...story,
     ball: take(0, frames * 6),
     cars: players.map((_, index) => take(frames * (6 + index * 3), frames * 3)),
+    speeds: players.map((_, index) => take(frames * (6 + players.length * 3 + index * 2), frames * 2)),
   };
 }

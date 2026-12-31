@@ -71,6 +71,8 @@ test("finds the cars and their speed in the paths", () => {
   assert.equal(carOf(moving, 3), null);
   // Put somewhere else.
   assert.deepEqual(carOf(moving, 4)?.speed, [0, 0]);
+  // What the replay says comes first.
+  assert.deepEqual(carOf({ ...moving, speeds: [0, 0, 0, 0, 12, -5] }, 2)?.speed, [1_200, -500]);
   const all = [one("", null, [cell(80, 54)]), { player: "", team: 0, cells: [] }, moving, one("b", 1, Array(5).fill(cell(135, 54)))];
   const lineAt = (step: number) => groundAt(all, step, "light")?.line ?? null;
   assert.ok(on(0.5, lineAt(2)) < 0.6);

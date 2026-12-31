@@ -9,7 +9,7 @@
  * https://www.smish.dev/rocket_league/ground_control and https://rlgym.org/Cheatsheets/game_values.
  */
 
-import { FIELD, PATH, type Presence } from "./contract.ts";
+import { FIELD, METRE, PATH, type Presence } from "./contract.ts";
 
 /** `light` only looks at who comes first, and `full` at how likely each one is to get the ball. */
 export type Model = "full" | "light";
@@ -202,7 +202,7 @@ export function held(line: Front): number {
 const BEFORE = 2;
 
 /** The car of a player at a step, or the ball. `null` when it is not on the field. */
-export function carOf({ path }: Presence, step: number): Car | null {
+export function carOf({ path, speeds }: Presence, step: number): Car | null {
   const place = (at: number) => {
     const cell = path?.[at] ?? -1;
     if (cell < 0) return null;
@@ -211,6 +211,8 @@ export function carOf({ path }: Presence, step: number): Car | null {
   };
   const now = place(step);
   if (!now) return null;
+  if (speeds) return { ...now, speed: [(speeds[step * 2] ?? 0) * METRE, (speeds[step * 2 + 1] ?? 0) * METRE] };
+  // Another PC may have an older version, which does not tell the speeds.
   const before = place(step - BEFORE) ?? now;
   const speed = ([now.x - before.x, now.y - before.y] as const).map((way) => (way * PATH.perSecond) / BEFORE);
   const [alongX = 0, alongY = 0] = speed;

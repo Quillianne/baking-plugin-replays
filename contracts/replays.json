@@ -561,6 +561,10 @@
                   "path": {
                     "type": "array",
                     "description": "Where the ball or this player was, five times a second since the start: the cell of a finer grid, 160 columns by 108 rows, counted row by row, or -1 when not on the field. Not for a whole team, and missing from what was kept before."
+                  },
+                  "speeds": {
+                    "type": "array",
+                    "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
                   }
                 },
                 "required": [
@@ -1602,6 +1606,10 @@
                     "path": {
                       "type": "array",
                       "description": "Where the ball or this player was, five times a second since the start: the cell of a finer grid, 160 columns by 108 rows, counted row by row, or -1 when not on the field. Not for a whole team, and missing from what was kept before."
+                    },
+                    "speeds": {
+                      "type": "array",
+                      "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
                     }
                   },
                   "required": [
@@ -3080,6 +3088,10 @@
                     "path": {
                       "type": "array",
                       "description": "Where the ball or this player was, five times a second since the start: the cell of a finer grid, 160 columns by 108 rows, counted row by row, or -1 when not on the field. Not for a whole team, and missing from what was kept before."
+                    },
+                    "speeds": {
+                      "type": "array",
+                      "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
                     }
                   },
                   "required": [
@@ -3697,6 +3709,10 @@
                 "path": {
                   "type": "array",
                   "description": "Where the ball or this player was, five times a second since the start: the cell of a finer grid, 160 columns by 108 rows, counted row by row, or -1 when not on the field. Not for a whole team, and missing from what was kept before."
+                },
+                "speeds": {
+                  "type": "array",
+                  "description": "Two whole numbers for each step of the path of a player: how fast their car goes on that same field, to the right then to the bottom, in metres per second. Missing for the ball and for a whole team."
                 }
               },
               "required": [

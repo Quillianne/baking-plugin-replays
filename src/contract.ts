@@ -253,6 +253,11 @@ export interface Presence {
    * not on the field. Not for a whole team, and missing from what was kept before.
    */
   path?: number[];
+  /**
+   * For each step of the path of a player, how fast their car goes on that same field: to
+   * the right, then to the bottom, in metres per second. From the replay itself.
+   */
+  speeds?: number[];
 }
 
 /**
@@ -506,6 +511,8 @@ export interface Inputs {
   upload: { name: string };
 }
 
+/** In the unit of the game. */
+export const METRE = 100;
 /** The field and the nets, in the unit of the game. */
 export const FIELD = { length: 12_000, width: 8_192, goalLine: 5_120 };
 export const GOAL = { half: 892.755, height: 642.775 };

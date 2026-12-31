@@ -23,8 +23,9 @@ function decoded(events: Decoded["events"], at: (frame: number) => number[] | nu
   const ball = new Float32Array(FRAMES * 6).fill(NaN);
   for (let frame = 0; frame < FRAMES; frame++) ball.set(at(frame) ?? [], frame * 6);
   const cars = players.map(() => new Float32Array(FRAMES * 3).fill(NaN));
+  const speeds = players.map(() => new Float32Array(FRAMES * 2));
   return {
-    frames: FRAMES, players, events, ball, cars, clock: [], playlist: null, teams: [null, null],
+    frames: FRAMES, players, events, ball, cars, speeds, clock: [], playlist: null, teams: [null, null],
     playSeconds: 100, play: [], possession: [60, 20], territory: [0, 0],
   };
 }
@@ -63,6 +64,17 @@ test("goes by the frames that were really recorded each second", () => {
   assert.deepEqual([slow.framesPerSecond, slow.seconds], [22, FRAMES / 22]);
   assert.equal(slow.presence[0]?.path?.length, Math.floor((FRAMES / 22) * PATH.perSecond));
   assert.equal(analyse(header, whole).framesPerSecond, 30);
+});
+
+test("tells how fast each car goes on a field that lies on its side", () => {
+  const whole = decoded([], () => null);
+  // To the orange net, then to the right of who faces it.
+  whole.speeds[0]?.set([0, 2_300], 0);
+  whole.speeds[0]?.set([1_040, 0], 6 * 2);
+  const [ball, team, , player] = analyse(header, whole).presence;
+  assert.deepEqual([ball?.speeds, team?.speeds], [undefined, undefined]);
+  assert.deepEqual(player?.speeds?.slice(0, 4).map((speed) => speed + 0), [23, 0, 0, -10]);
+  assert.equal(player?.speeds?.length, (player?.path?.length ?? 0) * 2);
 });
 
 test("a save shows where the ball was going, and takes the shot", () => {
